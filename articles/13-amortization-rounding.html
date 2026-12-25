@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>상환 스케줄의 단수처리 — 원 미만 절사·마지막 회차 보정 | 여신노트</title>
+<meta name="description" content="원리금균등·원금균등·만기일시 상환 스케줄에서 원 미만 절사·반올림 규칙, 회차별 이자 계산, 마지막 회차 보정과 잔액 0원 불변식을 테스트로 검증하는 방법을 정리합니다.">
+<meta name="author" content="여신노트 편집팀">
+<meta name="robots" content="index, follow">
+<link rel="canonical" href="https://yeoshinnote.com/articles/13-amortization-rounding.html">
+<meta property="og:site_name" content="여신노트">
+<meta property="og:locale" content="ko_KR">
+<meta property="og:type" content="article">
+<meta property="og:title" content="상환 스케줄의 단수처리 — 원 미만 절사·마지막 회차 보정 | 여신노트">
+<meta property="og:description" content="원리금균등·원금균등·만기일시 상환 스케줄에서 원 미만 절사·반올림 규칙, 회차별 이자 계산, 마지막 회차 보정과 잔액 0원 불변식을 테스트로 검증하는 방법을 정리합니다.">
+<meta property="og:url" content="https://yeoshinnote.com/articles/13-amortization-rounding.html">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="상환 스케줄의 단수처리 — 원 미만 절사·마지막 회차 보정 | 여신노트">
+<meta name="twitter:description" content="원리금균등·원금균등·만기일시 상환 스케줄에서 원 미만 절사·반올림 규칙, 회차별 이자 계산, 마지막 회차 보정과 잔액 0원 불변식을 테스트로 검증하는 방법을 정리합니다.">
+<meta name="theme-color" content="#142642">
+<link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
+<link rel="stylesheet" href="../assets/style.css">
+<script type="application/ld+json">
+[
+ {
+  "@context": "https://schema.org",
+  "@type": "Article",
+  "headline": "상환 스케줄의 단수처리 — 원 미만 절사·마지막 회차 보정",
+  "description": "원리금균등·원금균등·만기일시 상환 스케줄에서 원 미만 절사·반올림 규칙, 회차별 이자 계산, 마지막 회차 보정과 잔액 0원 불변식을 테스트로 검증하는 방법을 정리합니다.",
+  "datePublished": "2026-12-25",
+  "dateModified": "2026-12-25",
+  "inLanguage": "ko-KR",
+  "mainEntityOfPage": "https://yeoshinnote.com/articles/13-amortization-rounding.html",
+  "author": {
+   "@type": "Organization",
+   "name": "여신노트 편집팀 (K칼라)",
+   "url": "https://yeoshinnote.com/"
+  },
+  "publisher": {
+   "@type": "Organization",
+   "name": "여신노트",
+   "url": "https://yeoshinnote.com/"
+  },
+  "articleSection": "한도·금리·상환 로직 설계"
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+   {
+    "@type": "Question",
+    "name": "원 미만 절사와 반올림 중 뭘 써야 하나요?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "정답은 없고 기관·상품 약관과 요구사항에 따릅니다. 이 사이트의 계산기는 이자를 원 미만 절사, 원리금균등 월 상환액은 원 단위 반올림, 원금균등 월 원금은 절사로 두고 마지막 회차에서 잔액을 정리합니다. 중요한 것은 항목별로 규칙을 정하고 문서화하며, 마지막 회차 보정과 잔액 0원 불변식을 보장하는 것입니다."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "마지막 회차 금액이 다른 게 고객에게 이상하게 보이지 않나요?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "보통은 약관·설명에 “마지막 회차는 잔액 정리로 금액이 달라질 수 있음”을 안내합니다. 표시할 때는 마지막 회차를 별도 표시하거나, 상환 스케줄에 회차별 상환액이 다르다는 점을 명확히 보여 주는 것이 좋습니다. 계산기 화면에서도 마지막 회차가 다르게 나오는 이유를 안내합니다."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "원금균등에서도 마지막 회차 보정이 필요한가요?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "필요합니다. 대출 원금이 개월수로 나누어떨어지지 않으면 월 원금을 절사한 나머지가 마지막 회차에 남습니다. 예를 들어 48,000,100원을 60개월로 나누면 월 원금 800,001원으로 59회차까지 갚고, 마지막 회차에 800,041원을 정리합니다."
+    }
+   }
+  ]
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+   {
+    "@type": "ListItem",
+    "position": 1,
+    "name": "홈",
+    "item": null
+   },
+   {
+    "@type": "ListItem",
+    "position": 2,
+    "name": "실무 가이드",
+    "item": "https://yeoshinnote.com/index.html#roadmap"
+   },
+   {
+    "@type": "ListItem",
+    "position": 3,
+    "name": "한도·금리·상환 로직 설계",
+    "item": "https://yeoshinnote.com/index.html#roadmap"
+   },
+   {
+    "@type": "ListItem",
+    "position": 4,
+    "name": "상환 스케줄의 단수처리 — 원 미만 절사·마지막 회차 보정",
+    "item": "https://yeoshinnote.com/articles/13-amortization-rounding.html"
+   }
+  ]
+ }
+]
+</script>
+</head>
+<body>
+<a class="skip-link" href="#main">본문 바로가기</a>
+<header class="site-header">
+  <div class="topbar">
+    <div class="container topbar-inner">
+      <span><strong>여신노트</strong> · 금융 SI 여신심사 취준생·신입을 위한 실무 노트</span>
+      <a href="mailto:contact@yeoshinnote.com">contact@yeoshinnote.com</a>
+    </div>
+  </div>
+  <div class="container header-inner">
+    <a class="brand" href="../index.html" aria-label="여신노트 홈">
+      <span class="brand-mark" aria-hidden="true">여</span>
+      <span class="brand-text"><strong>여신노트</strong><small>금융 SI 여신심사 실무 노트</small></span>
+    </a>
+    <input type="checkbox" id="nav-toggle" class="nav-toggle" aria-label="메뉴 열기">
+    <label for="nav-toggle" class="nav-burger" aria-hidden="true"><span></span><span></span><span></span></label>
+    <nav class="site-nav" aria-label="주요 메뉴">
+        <a href="../index.html#calculators">시뮬레이터</a>
+        <a href="../index.html#roadmap" aria-current="page">실무 가이드</a>
+        <a href="../index.html#ebook">전자책</a>
+        <a href="../about.html">소개</a>
+        <a href="../contact.html">문의</a>
+        <a class="nav-cta" href="../calculators/dsr.html">DSR 시뮬레이터</a>
+    </nav>
+  </div>
+</header>
+<main id="main">
+  <section class="page-hero">
+    <div class="container">
+      <nav class="breadcrumb" aria-label="현재 위치"><ol><li><a href="../index.html">홈</a></li><li><a href="../index.html#roadmap">실무 가이드</a></li><li><a href="../index.html#roadmap">한도·금리·상환 로직 설계</a></li><li aria-current="page">상환 스케줄 단수처리·마지막 회차 보정</li></ol></nav>
+      <span class="eyebrow">CATEGORY C · 한도·금리·상환 로직 설계</span>
+      <h1>상환 스케줄의 단수처리 — 원 미만 절사·마지막 회차 보정</h1>
+      <p class="lead">1원 때문에 대출 원장이 닫히지 않습니다. 원 미만 절사와 반올림 중 무엇을 쓰는지, 마지막 회차 원금을 어떻게 보정하는지, ‘합계 = 원금+이자, 마지막 잔액 0원’ 불변식을 어떻게 테스트하는지 정리합니다.</p>
+      <div class="meta-row"><span>발행 2026-12-25</span><span>·</span><span>약 13분</span><span>·</span><span>여신노트 편집팀 (K칼라)</span></div>
+    </div>
+  </section>
+
+  <div class="container">
+    <article class="article-body">
+      <nav class="toc" aria-label="목차">
+        <strong>목차</strong>
+        <ol>
+          <li><a href="#sec1">1원 때문에 원장이 닫히지 않는다</a></li>
+          <li><a href="#sec2">상환방식 3종과 단수처리 지점</a></li>
+          <li><a href="#sec3">절사와 반올림 — 무엇을 어디에 적용하는가</a></li>
+          <li><a href="#sec4">마지막 회차 보정 — 잔액이 남는 이유</a></li>
+          <li><a href="#sec5">스케줄 계산 의사코드</a></li>
+          <li><a href="#sec6">불변식(Invariant) — 무엇을 assert할까</a></li>
+          <li><a href="#sec7">경계·반올림 테스트 케이스</a></li>
+          <li><a href="#sec8">현업에서 자주 틀리는 것 — 체크리스트</a></li>
+          <li><a href="#sec9">한계와 확장 — 중도상환·일할계산을 만나면</a></li>
+          <li><a href="#faq">FAQ</a></li>
+        </ol>
+      </nav>
+
+      <p>대출 4,800만 원, 금리 5.25%, 60개월, 원리금균등. 계산기로 돌리면 매월 911,327원이 나옵니다. 그런데 60회차를 곱해 보면 54,679,620원이고, 실제 이자 합계는 6,679,597원이라 마지막 회차에서 금액이 23원 어긋납니다. 이 23원을 어떻게 처리하느냐가 <strong>단수처리</strong>이고, 처리 규칙이 없으면 원장 잔액이 0원으로 닫히지 않습니다.</p>
+      <p>이 글은 가상 은행 <strong>가온은행</strong>의 개인신용대출 상환 스케줄을 예로 들어, <strong>원 미만 절사·반올림</strong>을 어디에 적용하고, <strong>마지막 회차</strong>를 어떻게 보정하며, 어떤 <strong>불변식</strong>을 테스트로 확인하는지 정리합니다. 금액·금리·기간은 예시이며, 이 사이트의 <a href="../calculators/repayment.html">상환 스케줄 검증기</a>와 같은 단수처리 규칙(이자 원 미만 절사, PMT 반올림, 마지막 회차 잔액 정리)을 따릅니다.</p>
+
+      <div class="callout callout-green">
+        <strong>이 글에서 배우는 것</strong>
+        <ul>
+          <li>원리금균등·원금균등·만기일시에서 단수처리가 일어나는 지점</li>
+          <li>‘이자는 절사, 월 상환액은 반올림, 원금은 차액’ 같은 역할 분담 규칙</li>
+          <li>마지막 회차에서 잔액을 전액 정리하는 보정과 그 근거</li>
+          <li>합계 일치·잔액 0원·단조성 같은 불변식(Invariant)과 이를 검증하는 방법</li>
+          <li>경계값·반올림 경계 테스트 케이스 설계</li>
+        </ul>
+      </div>
+
+      <h2 id="sec1">1. 1원 때문에 원장이 닫히지 않는다</h2>
+      <p>상환 스케줄은 회차별로 <strong>이자 → 원금 → 잔액</strong>을 계산합니다. 이때 이자와 월 상환액은 소수점이 나오는 값(원 단위 아래)인데, 원장에는 원 단위 정수만 기록됩니다. 어딘가에서 소수점을 버리거나 반올림해야 하고, 그 선택이 회차마다 누적됩니다.</p>
+      <div class="callout">
+        <strong>단수처리는 ‘어느 값에서’가 아니라 ‘어느 항목에서’ 정한다</strong> — 같은 ‘원 미만 절사’라도 이자에서 절사하는 것과 월 상환액에서 절사하는 것은 결과가 다릅니다. 항목별로 규칙을 정하고, <strong>마지막 회차에서 잔액을 정리하는 보정</strong>을 반드시 둡니다.
+      </div>
+
+      <h2 id="sec2">2. 상환방식 3종과 단수처리 지점</h2>
+      <div class="table-wrap">
+        <table class="data" style="min-width:900px">
+          <thead><tr><th>상환방식</th><th>매월 상환액</th><th>단수처리 지점</th><th>마지막 회차</th></tr></thead>
+          <tbody>
+            <tr><td><strong>원리금균등</strong></td><td>PMT(원리금균등분)로 계산 → 원 단위 반올림, 매월 고정</td><td>PMT 반올림, 이자 절사, 원금 = 상환액 − 이자</td><td>잔액 전액을 원금으로 정리</td></tr>
+            <tr><td><strong>원금균등</strong></td><td>월 원금 = floor(원금 ÷ 개월수), 이자는 잔액 기준</td><td>월 원금 절사, 이자 절사</td><td>나머지 잔액 전액 정리</td></tr>
+            <tr><td><strong>만기일시</strong></td><td>매월 이자만 납부</td><td>이자 절사</td><td>만기 회차에 원금 전액 + 이자</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>예시(4,800만 원 · 5.25% · 60개월)로 각 방식을 비교하면 단수처리의 효과가 보입니다.</p>
+      <div class="table-wrap">
+        <table class="data" style="min-width:940px">
+          <thead><tr><th>상환방식</th><th class="num">1회차 상환액</th><th class="num">마지막 회차 상환액</th><th class="num">이자 합계</th><th class="num">총 상환액</th></tr></thead>
+          <tbody>
+            <tr><td>원리금균등</td><td class="num">911,327원<br><small>원금 701,327 · 이자 210,000</small></td><td class="num">911,304원<br><small>원금 907,335 · 이자 3,969</small></td><td class="num">6,679,597원</td><td class="num">54,679,597원</td></tr>
+            <tr><td>원금균등</td><td class="num">1,010,000원<br><small>원금 800,000 · 이자 210,000</small></td><td class="num">803,500원<br><small>원금 800,000 · 이자 3,500</small></td><td class="num">6,405,000원</td><td class="num">54,405,000원</td></tr>
+            <tr><td>만기일시</td><td class="num">210,000원<br><small>이자만</small></td><td class="num">48,210,000원<br><small>원금 48,000,000 · 이자 210,000</small></td><td class="num">12,600,000원</td><td class="num">60,600,000원</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p style="font-size:13.5px;color:#64748b">※ 위 수치는 이 사이트의 <a href="../calculators/repayment.html">상환 스케줄 검증기</a>와 같은 규칙(이자 원 미만 절사, PMT 원 단위 반올림, 마지막 회차 잔액 전액 정리)으로 계산한 예시입니다.</p>
+
+      <h2 id="sec3">3. 절사와 반올림 — 무엇을 어디에 적용하는가</h2>
+      <div class="table-wrap">
+        <table class="data" style="min-width:920px">
+          <thead><tr><th>항목</th><th>계산식</th><th>단수처리(예시)</th><th>이유</th></tr></thead>
+          <tbody>
+            <tr><td>월 이자</td><td>잔액 × 월이율</td><td><strong>원 미만 절사</strong>(floor)</td><td>고객에게 이자를 더 받지 않는다는 보수적 기준</td></tr>
+            <tr><td>원리금균등 월 상환액</td><td>PMT = P·r·(1+r)^n ÷ ((1+r)^n − 1)</td><td><strong>원 단위 반올림</strong></td><td>매월 납부액을 사람이 읽기 쉬운 금액으로</td></tr>
+            <tr><td>월 원금(원리금균등)</td><td>월 상환액 − 월 이자</td><td>차액 그대로(정수)</td><td>상환액·이자가 정수이므로 원금도 정수</td></tr>
+            <tr><td>월 원금(원금균등)</td><td>원금 ÷ 개월수</td><td><strong>원 미만 절사</strong>(floor)</td><td>나머지는 마지막 회차에서 정리</td></tr>
+            <tr><td>마지막 회차 원금</td><td>남은 잔액</td><td>보정(전액)</td><td>잔액 0원 불변식</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="callout callout-warn">
+        <strong>부동소수점 오차 보정</strong> — <code>잔액 × 월이율</code>을 부동소수점으로 계산하면 <code>209999.99999997</code> 같은 값이 나와 <code>floor</code>가 1원 작은 <code>209999</code>가 될 수 있습니다. 실무에서는 계산 직전에 아주 작은 엡실론을 더하거나(<code>floor(x + 1e-6)</code>), 정수·십진 연산(Decimal)으로 처리합니다. 이 한 줄이 빠지면 회차마다 1원씩 어긋납니다.
+      </div>
+
+      <h2 id="sec4">4. 마지막 회차 보정 — 잔액이 남는 이유</h2>
+      <p>원리금균등에서 월 상환액을 반올림해 고정하면, 매월 <code>상환액 − 이자</code>로 원금을 갚다가 마지막에 잔액이 조금 남거나 조금 모자랍니다. 예시에서는 59회차 이후 잔액이 <strong>907,335원</strong> 남고, 마지막 회차의 정상 상환액은 911,327원이지만 이자(3,969원)를 빼면 원금은 907,335원으로 <strong>911,304원</strong>만 내면 됩니다.</p>
+      <div class="table-wrap">
+        <table class="data" style="min-width:820px">
+          <thead><tr><th class="num">회차</th><th class="num">상환원금</th><th class="num">이자</th><th class="num">월 상환액</th><th class="num">잔여원금</th></tr></thead>
+          <tbody>
+            <tr><td class="num">1</td><td class="num">701,327</td><td class="num">210,000</td><td class="num">911,327</td><td class="num">47,298,673</td></tr>
+            <tr><td class="num">2</td><td class="num">704,396</td><td class="num">206,931</td><td class="num">911,327</td><td class="num">46,594,277</td></tr>
+            <tr><td class="num">…</td><td class="num">…</td><td class="num">…</td><td class="num">…</td><td class="num">…</td></tr>
+            <tr><td class="num">59</td><td class="num">903,406</td><td class="num">7,921</td><td class="num">911,327</td><td class="num">907,335</td></tr>
+            <tr class="is-last"><td class="num">60</td><td class="num">907,335</td><td class="num">3,969</td><td class="num">911,304</td><td class="num"><strong>0</strong></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>마지막 회차를 “그냥 911,327원으로 고정”하면 잔액이 23원 음수(−23원)가 되고, “잔액을 무시”하면 원장이 닫히지 않습니다. <strong>마지막 회차 원금 = 남은 잔액</strong>으로 보정하는 것이 표준입니다. 원금균등은 <code>floor(48,000,000 ÷ 60) = 800,000</code>이라 나머지가 없지만, 나누어떨어지지 않는 원금(예: 48,000,100원)에서는 마지막 회차 원금이 <code>원금 − 월원금 × (n−1)</code>이 됩니다.</p>
+
+      <h2 id="sec5">5. 스케줄 계산 의사코드</h2>
+      <pre class="pre-block"><span class="kw">FUNCTION</span> <span class="fn">buildSchedule</span>(P, ratePct, months, type):
+    r ← ratePct / 1200
+    pmt ← <span class="kw">IF</span> type = EQUAL <span class="kw">THEN</span> round(PMT(P, r, months)) <span class="kw">ELSE</span> 0
+    fixedPrincipal ← <span class="kw">IF</span> type = PRINCIPAL <span class="kw">THEN</span> floor(P / months) <span class="kw">ELSE</span> 0
+    bal ← P; rows ← []
+    <span class="kw">FOR</span> i ← 1 <span class="kw">TO</span> months:
+        interest ← floor(bal × r + 1e-6)          <span class="cm"># 원 미만 절사</span>
+        <span class="kw">IF</span> i = months:                            <span class="cm"># 마지막 회차 보정</span>
+            principal ← bal
+        <span class="kw">ELSE IF</span> type = EQUAL:
+            principal ← min(bal, pmt − interest)
+        <span class="kw">ELSE IF</span> type = PRINCIPAL:
+            principal ← min(bal, fixedPrincipal)
+        <span class="kw">ELSE</span>:                                    <span class="cm"># BULLET</span>
+            principal ← 0
+        payment ← principal + interest
+        bal ← bal − principal
+        rows.append(i, principal, interest, payment, bal)
+    <span class="kw">ASSERT</span> bal = 0
+    <span class="kw">ASSERT</span> sum(rows.principal) = P
+    <span class="kw">ASSERT</span> sum(rows.payment) = P + sum(rows.interest)
+    <span class="kw">RETURN</span> rows</pre>
+
+      <h2 id="sec6">6. 불변식(Invariant) — 무엇을 assert할까</h2>
+      <ul>
+        <li><strong>잔액 0원</strong> — 모든 상환방식에서 마지막 회차 후 잔여원금이 정확히 0이어야 합니다.</li>
+        <li><strong>원금 합계 = 대출 원금</strong> — 회차별 상환원금의 합은 대출금과 정확히 같아야 합니다(1원도 오차 없음).</li>
+        <li><strong>총 상환액 = 원금 + 이자 합계</strong> — 회차별 월 상환액의 합이 원금과 이자 합계의 합과 같아야 합니다.</li>
+        <li><strong>원금·이자 비음수</strong> — 모든 회차에서 <code>principal ≥ 0</code>, <code>interest ≥ 0</code>. 금리 0%일 때 이자 0, 원금균등에서 마지막 회차 원금만 남는 경계도 확인합니다.</li>
+        <li><strong>원리금균등 상환액 단조</strong> — 마지막 회차를 제외하면 월 상환액이 고정(pmt)이어야 합니다.</li>
+        <li><strong>이자 단조 감소</strong> — 잔액이 줄어들므로 회차별 이자는 감소하거나 같아야 합니다.</li>
+        <li><strong>만기일시</strong> — 1 ~ n−1회차 원금은 0, 마지막 회차에 원금 전액 + 이자가 들어가야 합니다.</li>
+      </ul>
+
+      <h2 id="sec7">7. 경계·반올림 테스트 케이스</h2>
+      <div class="table-wrap">
+        <table class="data" style="min-width:940px">
+          <thead><tr><th>TC</th><th>입력</th><th>기대</th><th>검증 의도</th></tr></thead>
+          <tbody>
+            <tr><td>TC-AM-01</td><td>48,000,000 · 5.25% · 60개월 · 원리금균등</td><td>1회차 911,327원 · 마지막 911,304원 · 잔액 0</td><td>정상 경로 · 마지막 회차 보정</td></tr>
+            <tr><td>TC-AM-02</td><td>같은 조건 · 원금균등</td><td>월 원금 800,000원 · 1회차 1,010,000원 · 이자 합계 6,405,000원</td><td>월 원금 절사</td></tr>
+            <tr><td>TC-AM-03</td><td>같은 조건 · 만기일시</td><td>1회차 210,000원 · 마지막 48,210,000원</td><td>만기 원금 반영</td></tr>
+            <tr><td>TC-AM-04</td><td>금리 0% · 12개월</td><td>이자 0 · 월 상환액 = 원금 ÷ 12</td><td>0 나눗셈·0 이자 경로</td></tr>
+            <tr><td>TC-AM-05</td><td>원금 48,000,100 · 60개월 · 원금균등</td><td>월 원금 800,001 · 마지막 원금 800,041</td><td>나누어떨어지지 않는 원금 보정</td></tr>
+            <tr><td>TC-AM-06</td><td>1개월 만기</td><td>1회차에 원금 + 이자 전액</td><td>개월수 1 경계</td></tr>
+            <tr><td>TC-AM-07</td><td>잔액×월이율이 소수점 경계(예: 0.999999)</td><td>이자 절사 결과 = 내림값</td><td>부동소수점 엡실론 처리</td></tr>
+            <tr><td>TC-AM-08</td><td>원금 0원</td><td>스케줄 없음 또는 오류 코드</td><td>0 나눗셈 방어</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2 id="sec8">8. 현업에서 자주 틀리는 것 — 체크리스트</h2>
+      <ul>
+        <li><strong>마지막 회차 보정을 빠뜨린다</strong> — 잔액이 1원·23원 남거나 음수가 됩니다.</li>
+        <li><strong>이자를 반올림한다</strong> — 고객에게 1원을 더 받는 방향이 됩니다. 절사 기준과 그 근거를 문서화합니다.</li>
+        <li><strong>부동소수점 오차를 보정하지 않는다</strong> — <code>209999.99999997</code>을 <code>floor</code>해 1원 차이가 납니다.</li>
+        <li><strong>PMT를 매 회차 다시 계산한다</strong> — 잔액 기준으로 다시 계산하면 상환액이 회차마다 달라집니다. 원리금균등은 최초 PMT를 고정합니다.</li>
+        <li><strong>화면 표시와 원장 저장을 같은 반올림으로 본다</strong> — 저장은 원 단위 정수, 화면은 만원 단위 절사 등 표시 규칙을 분리합니다.</li>
+        <li><strong>중도상환·일할 계산을 고려하지 않는다</strong> — 실제 운영에는 중도상환이 있어 회차 스케줄과 별도 계산이 필요합니다. 요구사항 범위를 확인합니다.</li>
+        <li><strong>불변식 테스트가 없다</strong> — 잔액 0원·합계 일치를 자동 테스트로 고정합니다.</li>
+      </ul>
+
+      <h2 id="sec9">9. 한계와 확장 — 중도상환·일할계산을 만나면</h2>
+      <p>이 글의 스케줄은 약정대로 갚는 것을 전제로 합니다. 실제 운영에는 그 사이에 <strong>중도상환·부분 상환·연체</strong>가 끼어듭니다. 이때는 회차 스케줄을 다시 만들지 않고, <strong>“남은 원금 + 남은 기간 + 바뀐 금리”</strong>로 새 스케줄을 생성하는 방식이 일반적입니다.</p>
+      <div class="table-wrap">
+        <table class="data" style="min-width:900px">
+          <thead><tr><th>사건</th><th>스케줄에 미치는 영향</th><th>단수처리에서 새로 생기는 결정</th></tr></thead>
+          <tbody>
+            <tr><td>중도상환(부분)</td><td>남은 원금 기준으로 재스케줄</td><td>이전 회차의 마지막 보정분을 어떻게 받을지</td></tr>
+            <tr><td>중도상환(전액)</td><td>그 시점까지의 이자 정산 후 종료</td><td>일할계산(정산일까지 일수 기준)과 절사 위치</td></tr>
+            <tr><td>연체 후 부분 납입</td><td>충당 순서(비용→이자→원금) 적용</td><td>연체이자의 계산 기준일·절사</td></tr>
+            <tr><td>금리 변동(변동금리)</td><td>재산정일부터 남은 원금으로 재스케줄</td><td>변경 전후 이자의 정산 경계일</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>확장할 때도 같은 불변식(잔액 0원, 합계 일치)을 유지해야 합니다. 새 스케줄은 “기존 스케줄의 나머지”와 “새 스케줄”의 관계를 테스트로 검증합니다. 예를 들어 중도상환 직전 잔액과 새 스케줄의 시작 원금이 같아야 하고, 총 상환액(이미 갚은 금액 + 새 스케줄 총액)이 전체 원금+이자와 맞아야 합니다.</p>
+      <div class="callout callout-warn">
+        <strong>일할계산은 특히 규칙을 먼저 확인</strong> — 중도상환 이자·연체이자는 “년 365일 기준인지 366일 기준인지, 월 이율을 일수로 나누는지”에 따라 1~2원이 달라집니다. 요구사항·약관에서 일할계산 규칙을 먼저 확인하고, 날짜 경계(윤년·연말)를 테스트에 넣으세요.
+      </div>
+
+      <h2 id="faq">10. FAQ</h2>
+      <div class="faq-item"><h3>원 미만 절사와 반올림 중 뭘 써야 하나요?</h3><p>정답은 없고 기관·상품 약관과 요구사항에 따릅니다. 이 사이트의 계산기는 이자를 원 미만 절사, 원리금균등 월 상환액은 원 단위 반올림, 원금균등 월 원금은 절사로 두고 마지막 회차에서 잔액을 정리합니다. 중요한 것은 <strong>항목별로 규칙을 정하고 문서화</strong>하며, 마지막 회차 보정과 잔액 0원 불변식을 보장하는 것입니다.</p></div>
+      <div class="faq-item"><h3>마지막 회차 금액이 다른 게 고객에게 이상하게 보이지 않나요?</h3><p>보통은 약관·설명에 “마지막 회차는 잔액 정리로 금액이 달라질 수 있음”을 안내합니다. 표시할 때는 마지막 회차를 별도 표시하거나, 상환 스케줄에 회차별 상환액이 다르다는 점을 명확히 보여 주는 것이 좋습니다. 계산기 화면에서도 마지막 회차가 다르게 나오는 이유를 안내합니다.</p></div>
+      <div class="faq-item"><h3>원금균등에서도 마지막 회차 보정이 필요한가요?</h3><p>필요합니다. 대출 원금이 개월수로 나누어떨어지지 않으면 월 원금을 절사한 나머지가 마지막 회차에 남습니다. 예를 들어 48,000,100원을 60개월로 나누면 월 원금 800,001원으로 59회차까지 갚고, 마지막 회차에 800,041원을 정리합니다.</p></div>
+
+      <div class="callout">
+        <strong>면책 및 작성 기준</strong> — 이 글의 은행명(가온은행), 금액·금리·회차 수치는 계산 규칙 설명을 위한 <strong>가상 예시</strong>이며 실제 상품 조건과 관계없습니다. 단수처리 규칙은 상품 약관과 기관 규정을 확인하세요. 작성 기준일: 2026년 12월 25일.
+      </div>
+
+      <nav class="pill-links" aria-label="이전·다음 글" style="margin-top:30px">
+        <a class="pill-link" href="12-stress-rate-parameters.html">← 이전 글 · 스트레스 금리 파라미터 테이블</a>
+        <a class="pill-link" href="14-rule-engine-architecture.html">다음 글 · 규칙엔진 분리 아키텍처 →</a>
+      </nav>
+
+      <div class="related">
+        <h2>이어서 보면 좋은 글</h2>
+        <div class="related-grid">
+          <a class="related-card" href="01-dsr-dti-ltv.html"><small>가이드 · 한도·금리 로직 설계</small><strong>여신심사 규칙엔진에서 DSR·DTI·LTV를 어떻게 설계하고 검증하는가</strong></a>
+          <a class="related-card" href="16-boundary-test-cases.html"><small>가이드 · 개발·테스트·면접</small><strong>여신 로직 경계값 테스트 케이스 설계 — 0원·최대한도·음수·반올림 경계</strong></a>
+        </div>
+      </div>
+    </article>
+
+    <div style="margin: 34px 0 56px">
+      <div class="ebook-banner compact" id="ebook">
+      <div>
+        <span class="badge badge-gold">크몽 전자책 · 출시 예정</span>
+        <h2>더 깊은 설계는 『금융SI 여신 초보 취준생 이 정도는 알고 가자』에서</h2>
+        <p>가상 은행 ‘가온은행’의 개인여신심사 프로젝트를 6장·44쪽으로 따라갑니다. 이 사이트의 글과 시뮬레이터가 다루는 규칙을 <span class="ebook-book">ERD·전문(요청/응답)·테이블 정의서, 테스트 시나리오, 면접 질문</span>까지 확장한 전자책입니다. 크몽 출시를 준비 중이며, 출시되면 이 카드에 공식 링크를 연결합니다.</p>
+      </div>
+      <ul class="ebook-contents">
+        <li><strong>44쪽 · 6장</strong>여신심사 실무 입문 커리큘럼</li>
+        <li><strong>도표 6종</strong>흐름·상태 전이·ERD 한눈에</li>
+        <li><strong>대외 전문 예시</strong>CB·스크래핑·OCR 검증(가상)</li>
+        <li><strong>테스트 21건</strong>단위·통합·엣지 케이스</li>
+        <li><strong>용어사전 55선</strong>현업·면접 필수 용어</li>
+        <li><strong>면접 17선</strong>질문 유형과 답변 프레임</li>
+      </ul>
+    </div>
+    </div>
+  </div>
+</main>
+<footer class="site-footer">
+  <div class="container footer-grid">
+    <div class="footer-brand">
+      <div class="brand-line"><span class="brand-mark" aria-hidden="true">여</span> 여신노트</div>
+      <p>금융 SI 여신심사 취준생·신입을 위한 실무 노트. 여신심사 프로젝트에 처음 투입되는 신입 개발자·분석가·취준생이 신청·심사·검증·실행·테스트의 흐름을 로직과 시뮬레이터로 익히는 실무 사이트입니다.</p>
+      <p class="footer-note">모든 사례·수치는 가상 예시이며 특정 금융기관의 내부 기준이 아닙니다. 계산기 결과는 참고용 시뮬레이션입니다.</p>
+    </div>
+    <div>
+      <h3>시뮬레이터</h3>
+      <ul class="footer-links">
+        <li><a href="../calculators/dsr.html">DSR·한도 산식 시뮬레이터</a></li>
+        <li><a href="../calculators/repayment.html">상환 스케줄 검증기</a></li>
+        <li><a href="../calculators/ltv.html">LTV·방공제 규칙 시뮬레이터</a></li>
+      </ul>
+    </div>
+    <div>
+      <h3>실무 가이드</h3>
+      <ul class="footer-links">
+        <li><a href="../articles/01-dsr-dti-ltv.html">규칙엔진의 DSR·DTI·LTV</a></li>
+        <li><a href="../articles/02-credit-review-flow.html">여신심사 흐름과 상태 코드</a></li>
+        <li><a href="../articles/03-ocr-idp-verification.html">OCR·IDP 3자 대조 설계</a></li>
+        <li><a href="../index.html#roadmap">20편 로드맵</a></li>
+      </ul>
+    </div>
+    <div>
+      <h3>운영·정책</h3>
+      <ul class="footer-links">
+        <li><a href="../about.html">여신노트 소개</a></li>
+        <li><a href="../privacy.html">개인정보처리방침</a></li>
+        <li><a href="../terms.html">이용약관</a></li>
+        <li><a href="../contact.html">문의하기</a></li>
+      </ul>
+    </div>
+  </div>
+  <div class="container footer-bottom">
+    <p>© 2026 여신노트 · 운영: 여신노트 편집팀 (K칼라)</p>
+    <p>문의: <a href="mailto:contact@yeoshinnote.com">contact@yeoshinnote.com</a></p>
+  </div>
+</footer>
+</body>
+</html>

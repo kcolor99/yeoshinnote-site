@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>사후관리 — 연체·기한이익상실·재심사 트리거 설계 | 여신노트</title>
+<meta name="description" content="실행 이후 여신 사후관리의 연체 단계(연체일수 버킷), 기한이익상실 트리거, 재심사·재약정·한도조정 트리거를 상태 머신과 배치 스케줄로 설계하는 방법을 가상 사례로 정리합니다.">
+<meta name="author" content="여신노트 편집팀">
+<meta name="robots" content="index, follow">
+<link rel="canonical" href="https://yeoshinnote.com/articles/07-post-loan-management.html">
+<meta property="og:site_name" content="여신노트">
+<meta property="og:locale" content="ko_KR">
+<meta property="og:type" content="article">
+<meta property="og:title" content="사후관리 — 연체·기한이익상실·재심사 트리거 설계 | 여신노트">
+<meta property="og:description" content="실행 이후 여신 사후관리의 연체 단계(연체일수 버킷), 기한이익상실 트리거, 재심사·재약정·한도조정 트리거를 상태 머신과 배치 스케줄로 설계하는 방법을 가상 사례로 정리합니다.">
+<meta property="og:url" content="https://yeoshinnote.com/articles/07-post-loan-management.html">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="사후관리 — 연체·기한이익상실·재심사 트리거 설계 | 여신노트">
+<meta name="twitter:description" content="실행 이후 여신 사후관리의 연체 단계(연체일수 버킷), 기한이익상실 트리거, 재심사·재약정·한도조정 트리거를 상태 머신과 배치 스케줄로 설계하는 방법을 가상 사례로 정리합니다.">
+<meta name="theme-color" content="#142642">
+<link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
+<link rel="stylesheet" href="../assets/style.css">
+<script type="application/ld+json">
+[
+ {
+  "@context": "https://schema.org",
+  "@type": "Article",
+  "headline": "사후관리 — 연체·기한이익상실·재심사 트리거 설계",
+  "description": "실행 이후 여신 사후관리의 연체 단계(연체일수 버킷), 기한이익상실 트리거, 재심사·재약정·한도조정 트리거를 상태 머신과 배치 스케줄로 설계하는 방법을 가상 사례로 정리합니다.",
+  "datePublished": "2026-12-25",
+  "dateModified": "2026-12-25",
+  "inLanguage": "ko-KR",
+  "mainEntityOfPage": "https://yeoshinnote.com/articles/07-post-loan-management.html",
+  "author": {
+   "@type": "Organization",
+   "name": "여신노트 편집팀 (K칼라)",
+   "url": "https://yeoshinnote.com/"
+  },
+  "publisher": {
+   "@type": "Organization",
+   "name": "여신노트",
+   "url": "https://yeoshinnote.com/"
+  },
+  "articleSection": "여신심사 업무 프로세스 기초"
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+   {
+    "@type": "Question",
+    "name": "연체 단계가 내려가는 기준은 어떻게 잡나요?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "기관 규정에 따릅니다. 일반적으로 연체 전액을 납입하면 연체일수는 0이 되지만, 단계 하향이나 신용 정보 반영에는 별도 대기 기간이나 조건이 붙을 수 있습니다. 설계에서는 연체일수(사실)와 단계(판정), 신용 반영 여부(외부 통보)를 각각의 상태로 두고, 하향 조건을 트리거 테이블로 정의하면 규정 변경에도 대응하기 쉽습니다."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "기한이익상실은 자동으로 실행해도 되나요?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "조건 평가와 후보 생성까지는 자동화하되, 통지·대기·효력 발생처럼 고객 권익에 직접 영향을 주는 단계는 절차 확인과 담당자 승인을 두는 것이 일반적입니다. 시스템은 조건 충족 사실과 근거(연체일수, 충족일, 사유 코드)를 남기고, 절차가 확인되면 상태를 전이시킵니다. 자동/수동 구분은 트리거 정의 테이블의 항목으로 둡니다."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "재심사 트리거는 얼마나 자주 평가하나요?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "트리거 유형마다 다릅니다. 만기 도래는 일 배치로 D-30/D-7을 보는 식으로 규칙적이고, 소득·직장 변동은 이벤트(마이데이터 갱신 등) 기반이며, 정기 재심사는 월간 또는 연간 주기로 봅니다. 주기와 쿨다운을 트리거 테이블에 두고, 같은 후보가 반복 생성되지 않게 중복 방지 키를 둡니다."
+    }
+   }
+  ]
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+   {
+    "@type": "ListItem",
+    "position": 1,
+    "name": "홈",
+    "item": null
+   },
+   {
+    "@type": "ListItem",
+    "position": 2,
+    "name": "실무 가이드",
+    "item": "https://yeoshinnote.com/index.html#roadmap"
+   },
+   {
+    "@type": "ListItem",
+    "position": 3,
+    "name": "여신심사 업무 프로세스 기초",
+    "item": "https://yeoshinnote.com/index.html#roadmap"
+   },
+   {
+    "@type": "ListItem",
+    "position": 4,
+    "name": "사후관리 — 연체·기한이익상실·재심사 트리거 설계",
+    "item": "https://yeoshinnote.com/articles/07-post-loan-management.html"
+   }
+  ]
+ }
+]
+</script>
+</head>
+<body>
+<a class="skip-link" href="#main">본문 바로가기</a>
+<header class="site-header">
+  <div class="topbar">
+    <div class="container topbar-inner">
+      <span><strong>여신노트</strong> · 금융 SI 여신심사 취준생·신입을 위한 실무 노트</span>
+      <a href="mailto:contact@yeoshinnote.com">contact@yeoshinnote.com</a>
+    </div>
+  </div>
+  <div class="container header-inner">
+    <a class="brand" href="../index.html" aria-label="여신노트 홈">
+      <span class="brand-mark" aria-hidden="true">여</span>
+      <span class="brand-text"><strong>여신노트</strong><small>금융 SI 여신심사 실무 노트</small></span>
+    </a>
+    <input type="checkbox" id="nav-toggle" class="nav-toggle" aria-label="메뉴 열기">
+    <label for="nav-toggle" class="nav-burger" aria-hidden="true"><span></span><span></span><span></span></label>
+    <nav class="site-nav" aria-label="주요 메뉴">
+        <a href="../index.html#calculators">시뮬레이터</a>
+        <a href="../index.html#roadmap" aria-current="page">실무 가이드</a>
+        <a href="../index.html#ebook">전자책</a>
+        <a href="../about.html">소개</a>
+        <a href="../contact.html">문의</a>
+        <a class="nav-cta" href="../calculators/dsr.html">DSR 시뮬레이터</a>
+    </nav>
+  </div>
+</header>
+<main id="main">
+  <section class="page-hero">
+    <div class="container">
+      <nav class="breadcrumb" aria-label="현재 위치"><ol><li><a href="../index.html">홈</a></li><li><a href="../index.html#roadmap">실무 가이드</a></li><li><a href="../index.html#roadmap">여신심사 업무 프로세스 기초</a></li><li aria-current="page">사후관리·연체·기한이익상실</li></ol></nav>
+      <span class="eyebrow">CATEGORY A · 여신심사 업무 프로세스 기초</span>
+      <h1>사후관리 — 연체·기한이익상실·재심사 트리거 설계</h1>
+      <p class="lead">여신은 실행이 끝이 아니라 시작입니다. 매일 돌아가는 연체·연체일수 산정, 기한이익상실 트리거, 재심사·한도조정·만기 연장의 조건을 상태 머신과 배치 스케줄로 옮기는 방법을 정리합니다.</p>
+      <div class="meta-row"><span>발행 2026-12-25</span><span>·</span><span>약 14분</span><span>·</span><span>여신노트 편집팀 (K칼라)</span></div>
+    </div>
+  </section>
+
+  <div class="container">
+    <article class="article-body">
+      <nav class="toc" aria-label="목차">
+        <strong>목차</strong>
+        <ol>
+          <li><a href="#sec1">실행이 끝났는데 매일 판단이 남는다</a></li>
+          <li><a href="#sec2">연체 — 연체일수 산정과 단계(버킷)</a></li>
+          <li><a href="#sec3">연체 산정 배치와 상환 충당 순서</a></li>
+          <li><a href="#sec4">기한이익상실(EOD) 트리거 설계</a></li>
+          <li><a href="#sec5">재심사·재약정·한도조정 트리거</a></li>
+          <li><a href="#sec6">트리거 테이블과 중복 트리거 방지</a></li>
+          <li><a href="#sec7">통지·상태 전이·감사</a></li>
+          <li><a href="#sec8">현업에서 자주 틀리는 것 — 체크리스트</a></li>
+          <li><a href="#faq">FAQ</a></li>
+        </ol>
+      </nav>
+
+      <p>대출이 실행되면(<code>EX-620</code>) 그 계좌는 사후관리(<code>PM-710</code>)로 들어갑니다. 심사 단계의 판단은 한 번이지만, 사후관리의 판단은 <strong>매일</strong> 일어납니다. 약정일이 지나면 연체일수가 늘고, 연체가 길어지면 기한이익상실 조건에 닿고, 만기가 다가오면 재심사·재약정이 트리거됩니다. 이 흐름을 배치 스케줄과 상태 머신, 트리거 테이블로 옮기는 것이 사후관리 설계입니다.</p>
+      <p>이 글은 가상 은행 <strong>가온은행</strong>의 개인신용대출 1건을 기준으로, <strong>연체일수 산정</strong>, <strong>연체 단계(버킷)</strong>, <strong>기한이익상실(EOD) 트리거</strong>, <strong>재심사·재약정·한도조정 트리거</strong>를 상태 전이·배치·트리거 테이블로 설계하는 방법을 정리합니다. 일수·버킷·기간은 모두 설명을 위한 가상 예시이며 실제 기준은 기관 여신규정을 따릅니다.</p>
+
+      <div class="callout callout-green">
+        <strong>이 글에서 배우는 것</strong>
+        <ul>
+          <li>연체일수 <code>daysPastDue</code>를 약정일·상환 스케줄·영업일 기준으로 산정하는 방법</li>
+          <li>연체 단계(정상·요주의·고정·회수의심·추심 등) 버킷과 단계별 조치</li>
+          <li>기한이익상실(EOD) 트리거의 조건·통지·효력 발생 순서와 ‘조건 충족 ≠ 즉시 실행’ 원칙</li>
+          <li>정기·수시 재심사, 재약정, 한도조정 트리거를 테이블로 정의하는 방법</li>
+          <li>중복 트리거 방지(멱등 키)와 통지·감사 로그를 남기는 설계</li>
+        </ul>
+      </div>
+
+      <h2 id="sec1">1. 실행이 끝났는데 매일 판단이 남는다</h2>
+      <p>사후관리의 기본 단위는 <strong>대출 계좌(loan account)</strong>와 <strong>상환 스케줄(schedule)</strong>입니다. 실행 시점에 만들어진 회차별 상환 스케줄(회차, 약정일, 원금, 이자, 잔액)이 사후관리의 입력이 됩니다. 매일 배치가 하는 일은 세 가지입니다.</p>
+      <ol class="step-list">
+        <li><strong>회차별 납입 상태 갱신</strong>납입 예정일이 지난 회차의 미납 금액을 계산하고 연체일수를 갱신합니다. 완납·부분납·미납을 회차 단위로 기록합니다.</li>
+        <li><strong>트리거 평가</strong>연체일수·연체 회차·만기 도래·신용 변동 같은 조건을 평가해 연체 단계 상향, 기한이익상실 검토, 재심사 후보 등을 만듭니다.</li>
+        <li><strong>통지·후속 업무 생성</strong>고객 통지(문자·앱 알림·우편), 담당자 할당, 보류·해제 같은 후속 업무를 만듭니다.</li>
+      </ol>
+      <div class="callout">
+        <strong>설계 관점</strong> — 사후관리는 “연체를 세는 것”이 아니라 <strong>“트리거 조건 → 조치 → 통지 → 상태 변경 → 이력”</strong>의 흐름입니다. 조건을 코드 곳곳에 흩어 놓으면, 기준이 바뀌었을 때 어디를 고쳐야 하는지 알 수 없게 됩니다.
+      </div>
+
+      <h2 id="sec2">2. 연체 — 연체일수 산정과 단계(버킷)</h2>
+      <p>연체일수는 “약정일 다음 날부터 실제 납입일(또는 기준일)까지의 일수”로 계산하는 것이 일반적입니다. 다만 <strong>약정일이 휴일이면 다음 영업일로 이월</strong>하는지, <strong>부분 납입이 있으면 미납 잔액에 대해서만</strong> 연체로 보는지 같은 규칙을 먼저 정해야 합니다.</p>
+      <div class="table-wrap">
+        <table class="data" style="min-width:860px">
+          <thead><tr><th>연체 단계(가상)</th><th>연체일수</th><th>대출 계좌 상태</th><th>대표 조치</th></tr></thead>
+          <tbody>
+            <tr><td>정상</td><td>0일</td><td>PM-710</td><td>정기 모니터링</td></tr>
+            <tr><td>요주의</td><td>1 ~ 29일</td><td>PM-720</td><td>단순 안내 통지, 자동 재출금(정책 내)</td></tr>
+            <tr><td>고정</td><td>30 ~ 59일</td><td>PM-720</td><td>담당자 배정, 상환 유도 안내</td></tr>
+            <tr><td>회수의심</td><td>60 ~ 89일</td><td>PM-720</td><td>기한이익상실 검토, 신용정보기관 통보 정책 확인</td></tr>
+            <tr><td>추심·상각 검토</td><td>90일 이상</td><td>PM-730(기한이익상실) 등</td><td>기한이익상실·채권 추심·상각 절차</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>단계는 <strong>올라갈 때는 조건 충족 시, 내려갈 때는 완납 확인 후</strong>로 비대칭이 생깁니다. 예를 들어 35일 연체였다가 전액 납입하면 연체일수는 0이 되지만, 계좌 상태·신용 정보 반영은 별도 규칙과 지연을 가질 수 있습니다. 그래서 <strong>연체일수(사실)</strong>와 <strong>연체 단계(판정)</strong>를 분리해 저장합니다.</p>
+      <pre class="pre-block"><span class="kw">FUNCTION</span> <span class="fn">calcDaysPastDue</span>(account, asOf):
+    unpaid ← sum(미납 회차 where 약정일 &lt; asOf)
+    <span class="kw">IF</span> unpaid = 0: <span class="kw">RETURN</span> 0
+    oldest ← min(미납 회차.약정일)
+    baseDate ← nextBusinessDayIfHoliday(oldest)   <span class="cm"># 정책에 따라</span>
+    <span class="kw">RETURN</span> daysBetween(baseDate, asOf)
+
+<span class="kw">FUNCTION</span> <span class="fn">resolveBucket</span>(dpd, bucketTable):
+    <span class="kw">RETURN</span> bucketTable.firstWhere(b =&gt; dpd within [b.fromDay, b.toDay])</pre>
+
+      <h2 id="sec3">3. 연체 산정 배치와 상환 충당 순서</h2>
+      <p>고객이 일부 금액만 입금한 경우, 그 돈을 무엇부터 갚은 것으로 볼지가 <strong>충당 순서</strong>입니다. 기관·상품 규정에 따라 다르지만 일반적인 예시는 <strong>비용(수수료·연체이자) → 이자 → 원금</strong> 순입니다.</p>
+      <div class="table-wrap">
+        <table class="data" style="min-width:820px">
+          <thead><tr><th>순서</th><th>충당 항목(예시)</th><th>남는 데이터</th></tr></thead>
+          <tbody>
+            <tr><td>1</td><td>연체 비용·수수료</td><td>충당 내역(항목·금액·시각)</td></tr>
+            <tr><td>2</td><td>이자(연체이자 포함)</td><td>미납 이자 잔액</td></tr>
+            <tr><td>3</td><td>원금</td><td>회차별 원금 납입액·잔액</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>배치는 <strong>기준일(asOf)</strong>을 입력으로 받아 <strong>멱등</strong>하게 돌아야 합니다. 같은 날짜로 배치를 두 번 돌려도 연체일수가 두 번 늘거나 충당이 중복되면 안 됩니다. 이를 위해 ① 처리 기준일별 실행 이력(<code>BATCH_RUN_DATE</code>)을 남기고, ② 이미 처리한 회차·날짜는 건너뛰며, ③ 충당 내역은 거래 ID로 유니크하게 저장합니다.</p>
+      <div class="callout callout-warn">
+        <strong>영업일·공휴일 계산은 반드시 공통 모듈로</strong> — 약정일 이월, 연체일수, 약정 만료, 재심사 기한이 모두 영업일 계산에 의존합니다. 날짜 계산을 배치·화면·트리거마다 따로 구현하면 휴일·연말 경계에서 서로 다른 답이 나옵니다. 영업일 달력을 데이터로 두고 하나의 함수로 계산하세요.
+      </div>
+
+      <h2 id="sec4">4. 기한이익상실(EOD) 트리거 설계</h2>
+      <p>기한이익상실(기한의 이익 상실)은 만기가 오지 않았어도 약정상 기한의 이익을 빼앗아 <strong>전액 상환을 청구할 수 있게 되는</strong> 사유입니다. 조건은 기관·상품 약관에 정해져 있고, 시스템은 그 조건을 트리거로 평가합니다.</p>
+      <div class="table-wrap">
+        <table class="data" style="min-width:920px">
+          <thead><tr><th>트리거 코드(가상)</th><th>조건 예시</th><th>평가 주기</th><th>자동/수동</th><th>후속 조치</th></tr></thead>
+          <tbody>
+            <tr><td><code>EOD-DPD-01</code></td><td>연체일수 90일 이상</td><td>일 배치</td><td>후보 생성 → 담당자 확인</td><td>기한이익상실 통지, 전액 청구</td></tr>
+            <tr><td><code>EOD-COUNT-01</code></td><td>연속 3회차 미납</td><td>일 배치</td><td>후보 생성</td><td>통지·검토</td></tr>
+            <tr><td><code>EOD-CB-01</code></td><td>신용 상태 악화(정책 기준)</td><td>월간·수시</td><td>수동 검토</td><td>담당자 판단</td></tr>
+            <tr><td><code>EOD-LEGAL-01</code></td><td>파산·회생 신청 등 법적 사유</td><td>이벤트</td><td>수동</td><td>법무·채권팀 인계</td></tr>
+            <tr><td><code>EOD-ASSET-01</code></td><td>담보가치 하락(담보대출)</td><td>월간</td><td>수동</td><td>추가 담보·상환 청구 검토</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>설계에서 중요한 원칙은 <strong>“조건 충족 ≠ 즉시 효력 발생”</strong>입니다. 조건을 충족했다는 사실(트리거 후보)과 기한이익상실의 효력 발생(통지 후 일정 기간 등)은 별개 단계입니다. 그래서 트리거 평가는 <strong>후보 생성</strong>까지만 자동으로 하고, 통지·효력 발생·전액 청구는 정해진 절차(통지문 발송, 도달 확인, 대기 기간)를 거쳐 상태를 전이시킵니다.</p>
+      <pre class="pre-block">상태 흐름(가상):
+  PM-720(연체)
+    → [EOD 후보] EOD_CANDIDATE (사유 코드·충족일 기록)
+    → 통지 발송(EOD_NOTICE_SENT, 발송일·도달일)
+    → 대기 기간 경과
+    → PM-730(기한이익상실, 효력 발생)
+    → 전액 청구·추심 절차
+
+  * 연체 완납 시: 후보 해제(EOD_CANDIDATE_CANCELED), 사유 기록</pre>
+
+      <h2 id="sec5">5. 재심사·재약정·한도조정 트리거</h2>
+      <p>사후관리의 트리거는 연체만이 아닙니다. 대출이 정상이어도 만기·소득 변동·정기 점검에 따라 재심사가 필요합니다.</p>
+      <div class="table-wrap">
+        <table class="data" style="min-width:920px">
+          <thead><tr><th>트리거</th><th>조건 예시</th><th>산출물</th><th>비고</th></tr></thead>
+          <tbody>
+            <tr><td>만기 도래</td><td>만기 D-30 / D-7</td><td>만기 연장·재약정 후보</td><td>자동 통지 + 재심사 요청</td></tr>
+            <tr><td>정기 재심사</td><td>약정 후 12개월 등</td><td>한도·금리 재산정 후보</td><td>기관 정책 주기</td></tr>
+            <tr><td>소득·직장 변동</td><td>마이데이터·제출 자료 갱신 감지</td><td>재심사 후보</td><td>동의 범위 내에서만</td></tr>
+            <tr><td>연체 회복</td><td>연체 완납 후 N일 경과</td><td>정상 복귀·한도 복원 검토</td><td>단계 하향 규칙</td></tr>
+            <tr><td>한도 조정</td><td>신용 상태 개선·악화</td><td>증액·감액 제안</td><td>고객 동의·통지 필요</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2 id="sec6">6. 트리거 테이블과 중복 트리거 방지</h2>
+      <p>트리거를 코드에 if문으로 흩어 놓지 말고 <strong>트리거 정의 테이블</strong>로 관리합니다. 트리거 정의는 “무엇을 언제 평가해서, 어떤 조치를 만들 것인가”를 한 행으로 표현합니다.</p>
+      <div class="table-wrap">
+        <table class="data" style="min-width:940px">
+          <thead><tr><th>컬럼</th><th>예시(가상)</th><th>설명</th></tr></thead>
+          <tbody>
+            <tr><td><code>TRIGGER_ID</code></td><td>EOD-DPD-01</td><td>트리거 식별자</td></tr>
+            <tr><td><code>TYPE</code></td><td>EOD / RESCORE / REVIEW / MATURITY</td><td>트리거 대분류</td></tr>
+            <tr><td><code>CONDITION</code></td><td>dpd ≥ 90</td><td>평가식(룰 표현식·파라미터 참조)</td></tr>
+            <tr><td><code>COOLDOWN_DAYS</code></td><td>30</td><td>같은 트리거가 다시 후보를 만들기까지 최소 간격</td></tr>
+            <tr><td><code>DEDUP_KEY</code></td><td>loanId + type + bucket</td><td>중복 후보 방지 키</td></tr>
+            <tr><td><code>ACTION</code></td><td>CREATE_EOD_CANDIDATE</td><td>후속 조치(업무 이벤트 생성)</td></tr>
+            <tr><td><code>PRIORITY</code></td><td>1(높음)</td><td>여러 트리거 동시 발생 시 처리 순서</td></tr>
+            <tr><td><code>EFFECTIVE_FROM</code>, <code>EFFECTIVE_TO</code></td><td>2026-07-01 ~ 9999-12-31</td><td>적용 기간</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>중복 트리거 방지는 <strong>후보 테이블의 유니크 키</strong>로 처리합니다. 예를 들어 <code>TRIGGER_CANDIDATE(TRIGGER_ID, LOAN_ID, DEDUP_KEY, STATUS)</code>에 유니크를 걸고, 이미 <code>OPEN</code> 상태 후보가 있으면 새로 만들지 않습니다. 배치가 여러 번 돌거나 서버가 이중 기동해도 같은 후보가 두 개 생기지 않습니다.</p>
+
+      <h2 id="sec7">7. 통지·상태 전이·감사</h2>
+      <ul>
+        <li><strong>통지는 템플릿과 이력으로</strong> — 통지 문구는 템플릿(버전)으로 관리하고, 발송 시각·채널·도달 결과를 <code>NOTICE_HISTORY</code>에 남깁니다. 같은 사유의 통지가 중복 발송되지 않게 통지 키(트리거 후보 ID + 템플릿)를 둡니다.</li>
+        <li><strong>상태 전이는 조건부로</strong> — <code>UPDATE ... WHERE LOAN_ID=? AND STATUS='PM-720' AND VERSION=?</code>처럼 현재 상태·버전을 조건에 넣어, 두 배치·두 담당자가 동시에 처리해도 한 번만 전이됩니다.</li>
+        <li><strong>사유 코드와 근거</strong> — 단계 상향·기한이익상실·재심사 후보 생성에는 사유 코드와 충족일·근거 데이터를 남깁니다.</li>
+        <li><strong>감사 추적</strong> — 연체일수·단계 변경, 트리거 평가 결과, 담당자 조치를 append-only 이력으로 남깁니다. “그날 왜 기한이익상실 후보가 만들어졌나”를 재현할 수 있어야 합니다.</li>
+      </ul>
+
+      <h2 id="sec8">8. 현업에서 자주 틀리는 것 — 체크리스트</h2>
+      <ul>
+        <li><strong>연체일수를 ‘오늘 − 약정일’로만 계산한다</strong> — 부분 납입·휴일 이월·회차별 미납을 반영하지 않으면 실제와 어긋납니다.</li>
+        <li><strong>연체일수와 연체 단계를 한 컬럼에 둔다</strong> — 사실(일수)과 판정(단계)을 분리해야 규정 변경·재판정이 가능합니다.</li>
+        <li><strong>배치를 멱등하게 만들지 않는다</strong> — 같은 날짜 재실행 시 연체일수·충당이 중복됩니다. 기준일 이력과 유니크 키를 둡니다.</li>
+        <li><strong>기한이익상실 조건 충족을 곧 효력 발생으로 처리한다</strong> — 통지·대기 절차를 건너뛰면 절차 위반이 됩니다. 후보 생성과 효력 발생을 분리합니다.</li>
+        <li><strong>트리거를 코드 if문으로 흩어 놓는다</strong> — 기준 변경 때 수정 범위를 알 수 없습니다. 트리거 정의 테이블과 평가 엔진으로 분리합니다.</li>
+        <li><strong>중복 후보·중복 통지를 막지 않는다</strong> — 유니크 키(대출+트리거+구간)와 통지 키를 둡니다.</li>
+        <li><strong>영업일 계산을 곳곳에서 따로 한다</strong> — 공통 영업일 달력·함수로 통일합니다.</li>
+      </ul>
+
+      <h2 id="faq">9. FAQ</h2>
+      <div class="faq-item"><h3>연체 단계가 내려가는 기준은 어떻게 잡나요?</h3><p>기관 규정에 따릅니다. 일반적으로 연체 전액을 납입하면 연체일수는 0이 되지만, 단계 하향이나 신용 정보 반영에는 별도 대기 기간이나 조건이 붙을 수 있습니다. 설계에서는 연체일수(사실)와 단계(판정), 신용 반영 여부(외부 통보)를 각각의 상태로 두고, 하향 조건을 트리거 테이블로 정의하면 규정 변경에도 대응하기 쉽습니다.</p></div>
+      <div class="faq-item"><h3>기한이익상실은 자동으로 실행해도 되나요?</h3><p>조건 평가와 후보 생성까지는 자동화하되, 통지·대기·효력 발생처럼 고객 권익에 직접 영향을 주는 단계는 절차 확인과 담당자 승인을 두는 것이 일반적입니다. 시스템은 조건 충족 사실과 근거(연체일수, 충족일, 사유 코드)를 남기고, 절차가 확인되면 상태를 전이시킵니다. 자동/수동 구분은 트리거 정의 테이블의 항목으로 둡니다.</p></div>
+      <div class="faq-item"><h3>재심사 트리거는 얼마나 자주 평가하나요?</h3><p>트리거 유형마다 다릅니다. 만기 도래는 일 배치로 D-30/D-7을 보는 식으로 규칙적이고, 소득·직장 변동은 이벤트(마이데이터 갱신 등) 기반이며, 정기 재심사는 월간 또는 연간 주기로 봅니다. 주기와 쿨다운을 트리거 테이블에 두고, 같은 후보가 반복 생성되지 않게 중복 방지 키를 둡니다.</p></div>
+
+      <div class="callout">
+        <strong>면책 및 작성 기준</strong> — 이 글의 은행명(가온은행), 연체 단계·일수·트리거 코드·기간은 모두 설명을 위한 <strong>가상 예시</strong>이며 특정 금융기관의 실제 기준·약관과 관계없습니다. 연체·기한이익상실·신용 정보 반영 기준은 대출 시점의 약관과 관계 법령·기관 여신규정을 확인하세요. 작성 기준일: 2026년 12월 25일.
+      </div>
+
+      <nav class="pill-links" aria-label="이전·다음 글" style="margin-top:30px">
+        <a class="pill-link" href="06-contract-execution-interface.html">← 이전 글 · 약정·실행 전문과 실행 대사</a>
+        <a class="pill-link" href="03-ocr-idp-verification.html">다음 글 · OCR·IDP 파이프라인과 3자 대조 →</a>
+      </nav>
+
+      <div class="related">
+        <h2>이어서 보면 좋은 글</h2>
+        <div class="related-grid">
+          <a class="related-card" href="06-contract-execution-interface.html"><small>가이드 · 업무 프로세스</small><strong>약정·실행 단계의 대외 전문(요청/응답)과 실행 대사</strong></a>
+          <a class="related-card" href="18-audit-trail-logging.html"><small>가이드 · 개발·테스트·면접</small><strong>운영 로그와 감사 추적(Audit Trail) 설계 원칙</strong></a>
+        </div>
+      </div>
+    </article>
+
+    <div style="margin: 34px 0 56px">
+      <div class="ebook-banner compact" id="ebook">
+      <div>
+        <span class="badge badge-gold">크몽 전자책 · 출시 예정</span>
+        <h2>더 깊은 설계는 『금융SI 여신 초보 취준생 이 정도는 알고 가자』에서</h2>
+        <p>가상 은행 ‘가온은행’의 개인여신심사 프로젝트를 6장·44쪽으로 따라갑니다. 이 사이트의 글과 시뮬레이터가 다루는 규칙을 <span class="ebook-book">ERD·전문(요청/응답)·테이블 정의서, 테스트 시나리오, 면접 질문</span>까지 확장한 전자책입니다. 크몽 출시를 준비 중이며, 출시되면 이 카드에 공식 링크를 연결합니다.</p>
+      </div>
+      <ul class="ebook-contents">
+        <li><strong>44쪽 · 6장</strong>여신심사 실무 입문 커리큘럼</li>
+        <li><strong>도표 6종</strong>흐름·상태 전이·ERD 한눈에</li>
+        <li><strong>대외 전문 예시</strong>CB·스크래핑·OCR 검증(가상)</li>
+        <li><strong>테스트 21건</strong>단위·통합·엣지 케이스</li>
+        <li><strong>용어사전 55선</strong>현업·면접 필수 용어</li>
+        <li><strong>면접 17선</strong>질문 유형과 답변 프레임</li>
+      </ul>
+    </div>
+    </div>
+  </div>
+</main>
+<footer class="site-footer">
+  <div class="container footer-grid">
+    <div class="footer-brand">
+      <div class="brand-line"><span class="brand-mark" aria-hidden="true">여</span> 여신노트</div>
+      <p>금융 SI 여신심사 취준생·신입을 위한 실무 노트. 여신심사 프로젝트에 처음 투입되는 신입 개발자·분석가·취준생이 신청·심사·검증·실행·테스트의 흐름을 로직과 시뮬레이터로 익히는 실무 사이트입니다.</p>
+      <p class="footer-note">모든 사례·수치는 가상 예시이며 특정 금융기관의 내부 기준이 아닙니다. 계산기 결과는 참고용 시뮬레이션입니다.</p>
+    </div>
+    <div>
+      <h3>시뮬레이터</h3>
+      <ul class="footer-links">
+        <li><a href="../calculators/dsr.html">DSR·한도 산식 시뮬레이터</a></li>
+        <li><a href="../calculators/repayment.html">상환 스케줄 검증기</a></li>
+        <li><a href="../calculators/ltv.html">LTV·방공제 규칙 시뮬레이터</a></li>
+      </ul>
+    </div>
+    <div>
+      <h3>실무 가이드</h3>
+      <ul class="footer-links">
+        <li><a href="../articles/01-dsr-dti-ltv.html">규칙엔진의 DSR·DTI·LTV</a></li>
+        <li><a href="../articles/02-credit-review-flow.html">여신심사 흐름과 상태 코드</a></li>
+        <li><a href="../articles/03-ocr-idp-verification.html">OCR·IDP 3자 대조 설계</a></li>
+        <li><a href="../index.html#roadmap">20편 로드맵</a></li>
+      </ul>
+    </div>
+    <div>
+      <h3>운영·정책</h3>
+      <ul class="footer-links">
+        <li><a href="../about.html">여신노트 소개</a></li>
+        <li><a href="../privacy.html">개인정보처리방침</a></li>
+        <li><a href="../terms.html">이용약관</a></li>
+        <li><a href="../contact.html">문의하기</a></li>
+      </ul>
+    </div>
+  </div>
+  <div class="container footer-bottom">
+    <p>© 2026 여신노트 · 운영: 여신노트 편집팀 (K칼라)</p>
+    <p>문의: <a href="mailto:contact@yeoshinnote.com">contact@yeoshinnote.com</a></p>
+  </div>
+</footer>
+</body>
+</html>

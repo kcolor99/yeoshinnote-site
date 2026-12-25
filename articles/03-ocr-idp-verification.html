@@ -312,10 +312,19 @@
         <a class="pill-link" href="../calculators/repayment.html">상환 스케줄 검증기 →</a>
       </div>
 
+      <div class="callout">
+        <strong>면책 및 작성 기준</strong> — 이 글의 은행명(가온은행), 상품·코드·금액·수치는 모두 설명을 위한 <strong>가상 예시</strong>이며 특정 금융기관의 실제 기준과 관계없습니다. 규정과 실무 기준은 시점에 따라 달라질 수 있으므로 실제 프로젝트에서는 해당 기관의 여신규정과 요구사항 정의서를 확인하세요. 작성 기준일: 2026년 12월 25일.
+      </div>
+
       <h2 id="faq">9. FAQ</h2>
       <div class="faq-item"><h3>OCR만 도입하면 수기 검수를 없앨 수 있나요?</h3><p>아니요. OCR·IDP의 목적은 수기 검수를 없애는 것이 아니라 ‘명확한 문서’를 자동으로 통과시켜 검수자가 예외에 집중하게 만드는 것입니다. 필드별 신뢰도 임계값과 판정 분기(자동통과·수기검수·보완요청·에스컬레이션)를 정해 두어야 사람이 어디를 봐야 하는지가 분명해집니다.</p></div>
       <div class="faq-item"><h3>3자 대조에서 비교 소스가 2개뿐이면 어떻게 하나요?</h3><p>마이데이터 미동의·지연처럼 세 번째 소스가 없으면 ‘2자 대조’로 폴백하되, 판정 코드에 비교 소스가 축소됐음(SOURCE_MISSING)을 남깁니다. 없는 값을 ‘일치’로 처리하지 않고, 재조회·수기 확인으로 보완합니다. 폴백 여부와 사유가 남아야 나중에 판정 근거를 설명할 수 있습니다.</p></div>
       <div class="faq-item"><h3>OCR 결과를 그대로 DB에 저장하면 안 되나요?</h3><p>원시 인식 결과(RAW_JSON)와 정규화된 필드(NORM_VALUE)를 분리해 저장하는 것이 좋습니다. 엔진 버전·평균 신뢰도·필드별 신뢰도를 함께 남겨야 재현과 재검증이 가능하고, 주민등록번호 같은 민감 필드는 마스킹·암호화하고 원본 파일 보관 기간과 접근 권한을 분리해야 합니다.</p></div>
+
+      <nav class="pill-links" aria-label="이전·다음 글" style="margin-top:30px">
+        <a class="pill-link" href="07-post-loan-management.html">← 이전 글 · 사후관리·연체·기한이익상실</a>
+        <a class="pill-link" href="08-ocr-normalization-confidence.html">다음 글 · OCR 정규화와 신뢰도 임계값 →</a>
+      </nav>
 
       <div class="related">
         <h2>이어서 보면 좋은 글</h2>

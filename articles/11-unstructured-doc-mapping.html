@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>비정형 서류(재직증명서·소득금액증명) 필드 매핑과 실패 케이스 | 여신노트</title>
+<meta name="description" content="재직증명서·소득금액증명원·건강보험 자격득실확인서 같은 비정형 서류를 필드로 매핑하는 방법과 양식 변형·발급기관 차이·누락·위변조 의심 등 실패 케이스를 정리합니다.">
+<meta name="author" content="여신노트 편집팀">
+<meta name="robots" content="index, follow">
+<link rel="canonical" href="https://yeoshinnote.com/articles/11-unstructured-doc-mapping.html">
+<meta property="og:site_name" content="여신노트">
+<meta property="og:locale" content="ko_KR">
+<meta property="og:type" content="article">
+<meta property="og:title" content="비정형 서류(재직증명서·소득금액증명) 필드 매핑과 실패 케이스 | 여신노트">
+<meta property="og:description" content="재직증명서·소득금액증명원·건강보험 자격득실확인서 같은 비정형 서류를 필드로 매핑하는 방법과 양식 변형·발급기관 차이·누락·위변조 의심 등 실패 케이스를 정리합니다.">
+<meta property="og:url" content="https://yeoshinnote.com/articles/11-unstructured-doc-mapping.html">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="비정형 서류(재직증명서·소득금액증명) 필드 매핑과 실패 케이스 | 여신노트">
+<meta name="twitter:description" content="재직증명서·소득금액증명원·건강보험 자격득실확인서 같은 비정형 서류를 필드로 매핑하는 방법과 양식 변형·발급기관 차이·누락·위변조 의심 등 실패 케이스를 정리합니다.">
+<meta name="theme-color" content="#142642">
+<link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
+<link rel="stylesheet" href="../assets/style.css">
+<script type="application/ld+json">
+[
+ {
+  "@context": "https://schema.org",
+  "@type": "Article",
+  "headline": "비정형 서류(재직증명서·소득금액증명) 필드 매핑과 실패 케이스",
+  "description": "재직증명서·소득금액증명원·건강보험 자격득실확인서 같은 비정형 서류를 필드로 매핑하는 방법과 양식 변형·발급기관 차이·누락·위변조 의심 등 실패 케이스를 정리합니다.",
+  "datePublished": "2026-12-25",
+  "dateModified": "2026-12-25",
+  "inLanguage": "ko-KR",
+  "mainEntityOfPage": "https://yeoshinnote.com/articles/11-unstructured-doc-mapping.html",
+  "author": {
+   "@type": "Organization",
+   "name": "여신노트 편집팀 (K칼라)",
+   "url": "https://yeoshinnote.com/"
+  },
+  "publisher": {
+   "@type": "Organization",
+   "name": "여신노트",
+   "url": "https://yeoshinnote.com/"
+  },
+  "articleSection": "데이터·검증·OCR/마이데이터"
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+   {
+    "@type": "Question",
+    "name": "재직증명서와 건강보험 자격득실확인서를 어떻게 교차 검증하나요?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "두 서류의 회사명·입사일(자격취득일)·재직 상태를 표준 필드로 정규화한 뒤 비교합니다. 재직증명서의 회사명과 건강보험의 사업장명이 다르면 법인명·상호 차이인지 실제 불일치인지 확인이 필요합니다. 교차 검증은 어느 한 서류만으로는 알 수 없는 불일치를 잡아 주는 역할을 합니다."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "발급일이 오래된 서류는 무조건 반려인가요?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "서류 유형·기관 정책에 따릅니다. 소득금액증명원처럼 귀속연도 기준으로 발급되는 서류와 재직증명서처럼 최근 발급일이 중요한 서류는 유효기간 기준이 다를 수 있습니다. 유효기간과 판정 기준을 서류 유형별 룰로 두고, 경과 시 보완요청 사유(RV-DOC-EXPIRED)를 남깁니다."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "새로운 회사 양식이 계속 들어오는데 어떻게 대응하나요?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "양식이 바뀔 때마다 코드를 고치는 대신, ① 문서 유형·양식 버전을 추정하고 ② 별칭 사전·정규화 규칙으로 흡수하며 ③ 흡수되지 않는 건은 RV-FORM-UNKNOWN으로 분류해 검수 결과를 라벨로 쌓는 흐름을 만듭니다. 검수 데이터가 충분히 쌓이면 룰·별칭을 추가합니다."
+    }
+   }
+  ]
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+   {
+    "@type": "ListItem",
+    "position": 1,
+    "name": "홈",
+    "item": null
+   },
+   {
+    "@type": "ListItem",
+    "position": 2,
+    "name": "실무 가이드",
+    "item": "https://yeoshinnote.com/index.html#roadmap"
+   },
+   {
+    "@type": "ListItem",
+    "position": 3,
+    "name": "데이터·검증·OCR/마이데이터",
+    "item": "https://yeoshinnote.com/index.html#roadmap"
+   },
+   {
+    "@type": "ListItem",
+    "position": 4,
+    "name": "비정형 서류(재직증명서·소득금액증명) 필드 매핑과 실패 케이스",
+    "item": "https://yeoshinnote.com/articles/11-unstructured-doc-mapping.html"
+   }
+  ]
+ }
+]
+</script>
+</head>
+<body>
+<a class="skip-link" href="#main">본문 바로가기</a>
+<header class="site-header">
+  <div class="topbar">
+    <div class="container topbar-inner">
+      <span><strong>여신노트</strong> · 금융 SI 여신심사 취준생·신입을 위한 실무 노트</span>
+      <a href="mailto:contact@yeoshinnote.com">contact@yeoshinnote.com</a>
+    </div>
+  </div>
+  <div class="container header-inner">
+    <a class="brand" href="../index.html" aria-label="여신노트 홈">
+      <span class="brand-mark" aria-hidden="true">여</span>
+      <span class="brand-text"><strong>여신노트</strong><small>금융 SI 여신심사 실무 노트</small></span>
+    </a>
+    <input type="checkbox" id="nav-toggle" class="nav-toggle" aria-label="메뉴 열기">
+    <label for="nav-toggle" class="nav-burger" aria-hidden="true"><span></span><span></span><span></span></label>
+    <nav class="site-nav" aria-label="주요 메뉴">
+        <a href="../index.html#calculators">시뮬레이터</a>
+        <a href="../index.html#roadmap" aria-current="page">실무 가이드</a>
+        <a href="../index.html#ebook">전자책</a>
+        <a href="../about.html">소개</a>
+        <a href="../contact.html">문의</a>
+        <a class="nav-cta" href="../calculators/dsr.html">DSR 시뮬레이터</a>
+    </nav>
+  </div>
+</header>
+<main id="main">
+  <section class="page-hero">
+    <div class="container">
+      <nav class="breadcrumb" aria-label="현재 위치"><ol><li><a href="../index.html">홈</a></li><li><a href="../index.html#roadmap">실무 가이드</a></li><li><a href="../index.html#roadmap">데이터·검증·OCR/마이데이터</a></li><li aria-current="page">비정형 서류 필드 매핑·실패 케이스</li></ol></nav>
+      <span class="eyebrow">CATEGORY B · 데이터·검증·OCR/마이데이터</span>
+      <h1>비정형 서류(재직증명서·소득금액증명) 필드 매핑과 실패 케이스</h1>
+      <p class="lead">은행마다, 회사마다, 발급 연도마다 서류 양식이 다릅니다. 재직증명서·소득금액증명원 같은 비정형 서류를 어떤 필드로 매핑하고, 어디서 실패하며, 실패를 어떻게 정상 분기로 바꾸는지 정리합니다.</p>
+      <div class="meta-row"><span>발행 2026-12-25</span><span>·</span><span>약 14분</span><span>·</span><span>여신노트 편집팀 (K칼라)</span></div>
+    </div>
+  </section>
+
+  <div class="container">
+    <article class="article-body">
+      <nav class="toc" aria-label="목차">
+        <strong>목차</strong>
+        <ol>
+          <li><a href="#sec1">비정형 서류가 어려운 이유</a></li>
+          <li><a href="#sec2">서류 유형별 핵심 필드 매핑</a></li>
+          <li><a href="#sec3">필드 매핑 명세 — 별칭(alias)을 표로</a></li>
+          <li><a href="#sec4">양식 변형과 발급기관 차이</a></li>
+          <li><a href="#sec5">실패 케이스 카탈로그</a></li>
+          <li><a href="#sec6">실패를 ‘정상 분기’로 바꾸는 판정 의사코드</a></li>
+          <li><a href="#sec7">검수·에스컬레이션·라벨 환류</a></li>
+          <li><a href="#sec8">현업에서 자주 틀리는 것 — 체크리스트</a></li>
+          <li><a href="#sec9">필드 매핑 명세서 작성 예시 — 재직증명서 한 장</a></li>
+          <li><a href="#faq">FAQ</a></li>
+        </ol>
+      </nav>
+
+      <p>재직증명서, 소득금액증명원, 건강보험 자격득실확인서, 급여명세서. 이름은 다 비슷해 보이지만 실제 문서는 회사마다, 발급기관마다, 발급 연도마다 레이아웃이 다릅니다. 같은 ‘재직증명서’라도 어떤 회사는 한 장에 표로 정리하고, 어떤 회사는 문단으로 쓰며, 어떤 회사는 직인 대신 전자서명 확인서를 붙입니다. 이 글은 이런 <strong>비정형 서류</strong>를 필드로 매핑하고, 어디서 실패하는지 미리 카탈로그로 만들어 두는 방법을 다룹니다.</p>
+      <p>가상 은행 <strong>가온은행</strong>의 서류 검증(<code>RV-300</code>)을 예로 들며, 서류 유형별 표준 필드, 필드 별칭(alias)과 정규화, 실패 케이스 분류와 판정 분기, 검수 결과의 환류를 정리합니다. 서류·필드·코드는 모두 설명을 위한 가상 예시입니다.</p>
+
+      <div class="callout callout-green">
+        <strong>이 글에서 배우는 것</strong>
+        <ul>
+          <li>재직증명서·소득금액증명원·건강보험 자격득실확인서·급여명세서의 <strong>표준 필드 매핑</strong></li>
+          <li>같은 의미의 다른 필드명을 흡수하는 <strong>별칭(alias)·정규화 규칙</strong>과 매핑 명세서</li>
+          <li>회사·발급기관·연도에 따른 양식 변형과 그에 따른 실패 유형</li>
+          <li>누락·저신뢰·오인식·발급일 경과·대조 불일치·다중 페이지 등 <strong>실패 케이스 카탈로그</strong></li>
+          <li>실패를 예외가 아닌 정상 분기(수기검수·보완요청·에스컬레이션)로 보내는 판정 로직</li>
+        </ul>
+      </div>
+
+      <h2 id="sec1">1. 비정형 서류가 어려운 이유</h2>
+      <p>정형 문서(표가 고정된 서식)는 필드 위치가 일정하지만, 비정형 서류는 세 가지가 계속 흔들립니다.</p>
+      <ol class="step-list">
+        <li><strong>레이아웃</strong>표 형식, 문단 형식, 항목 나열식이 섞이고, 회사 로고·직인·안내 문구가 필드 사이에 끼어듭니다.</li>
+        <li><strong>명칭</strong>같은 값도 <code>성명</code>·<code>이름</code>·<code>성 명</code>, <code>재직기간</code>·<code>근무기간</code>·<code>입사일/퇴사일</code>처럼 다르게 표기됩니다.</li>
+        <li><strong>값의 표현</strong>날짜(<code>2024.01.02</code> vs <code>2024년 1월 2일</code>), 금액(<code>48,000,000원</code> vs <code>4,800만 원</code>), 재직 상태(<code>재직</code>·<code>재직중</code>·<code>근무중</code>)가 제각각입니다.</li>
+      </ol>
+      <div class="callout">
+        <strong>매핑의 목표</strong> — “문서에서 무엇을·어디서·어떤 이름으로 찾아, 어떤 표준 필드로 바꿀 것인가”를 <strong>서류 유형 × 표준 필드</strong> 매트릭스로 고정하는 것입니다. 그러면 3자 대조(입력값·OCR·마이데이터)에서 비교 대상이 흔들리지 않습니다.
+      </div>
+
+      <h2 id="sec2">2. 서류 유형별 핵심 필드 매핑</h2>
+      <div class="table-wrap">
+        <table class="data" style="min-width:960px">
+          <thead><tr><th>서류 유형(가상 코드)</th><th>표준 필드</th><th>비교 대상</th><th>필수 여부</th><th>비고</th></tr></thead>
+          <tbody>
+            <tr><td><code>EMPLOYMENT_CERT</code><br>재직증명서</td><td>성명, 회사명, 사업자번호, 입사일, 재직상태, 직위, 발급일</td><td>신청 입력값(회사·직장), 마이데이터(직장 정보)</td><td>성명·회사명·재직상태 필수</td><td>재직기간은 입사일+재직상태로 계산</td></tr>
+            <tr><td><code>INCOME_CERT</code><br>소득금액증명원</td><td>성명, 귀속연도, 소득금액, 소득구분, 발급일</td><td>신청 입력값(연소득), 마이데이터(소득)</td><td>성명·귀속연도·소득금액 필수</td><td>귀속연도와 ‘발급일 기준 최근 연도’ 확인</td></tr>
+            <tr><td><code>HEALTH_CERT</code><br>건강보험 자격득실확인서</td><td>성명, 사업장명, 자격취득일, 자격상실일, 자격상태</td><td>재직증명서(회사명·입사일)</td><td>성명·사업장명·자격취득일 필수</td><td>‘재직 중’은 자격상실일 공란으로 표현</td></tr>
+            <tr><td><code>PAYSLIP</code><br>급여명세서</td><td>성명, 지급월, 지급액, 공제액, 실지급액, 지급일</td><td>소득금액증명원·신청 소득</td><td>성명·지급월·실지급액 필수</td><td>최근 N개월 합산 시 중복 월 주의</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>표준 필드 이름은 <strong>대조 대상과 같은 이름</strong>을 쓰는 것이 좋습니다. 입력값의 <code>annualIncome</code>, 마이데이터의 소득, 소득금액증명원의 소득금액이 모두 “연소득”을 뜻한다면 표준 필드도 하나로 맞춰 비교 로직이 단순해집니다.</p>
+
+      <h2 id="sec3">3. 필드 매핑 명세 — 별칭(alias)을 표로</h2>
+      <p>비정형 서류 대응의 핵심은 <strong>별칭 사전</strong>입니다. 문서에서 발견될 수 있는 필드 이름·표현을 표준 필드에 연결합니다.</p>
+      <div class="table-wrap">
+        <table class="data" style="min-width:940px">
+          <thead><tr><th>표준 필드</th><th>별칭 예시(문서에서 발견되는 표기)</th><th>정규화</th><th>주의</th></tr></thead>
+          <tbody>
+            <tr><td><code>personName</code></td><td>성명, 이름, 성 명, 신청인</td><td>공백 제거</td><td>“대표자 성명”은 회사 문서에서 다른 의미일 수 있음</td></tr>
+            <tr><td><code>companyName</code></td><td>회사명, 상호, 사업장명, 근무처, 직장명</td><td>법인 표기 통일·공백 제거</td><td>“사업장명”은 건강보험 서류에서 사용</td></tr>
+            <tr><td><code>businessNo</code></td><td>사업자등록번호, 사업자번호</td><td>구분자 제거·체크섬 검증</td><td>개인사업자·법인 구분 확인</td></tr>
+            <tr><td><code>hireDate</code></td><td>입사일, 입사일자, 근무개시일, 자격취득일</td><td>날짜 ISO(YYYY-MM-DD)</td><td>“자격취득일”은 건강보험 기준일 수 있음</td></tr>
+            <tr><td><code>employmentStatus</code></td><td>재직, 재직중, 재직 중, 근무중, 퇴사, 휴직</td><td>코드 매핑(ACTIVE/LEFT/LEAVE)</td><td>“재직”과 “휴직”을 구분</td></tr>
+            <tr><td><code>issueDate</code></td><td>발급일, 발급일자, 증명일, 작성일</td><td>날짜 ISO</td><td>발급일 경과(유효기간) 판정에 사용</td></tr>
+            <tr><td><code>annualIncome</code></td><td>소득금액, 총소득, 연간소득, 과세소득</td><td>원 정수</td><td>‘소득구분’(사업·근로 등)과 함께 해석</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>별칭 사전은 <code>FIELD_ALIAS(DOC_TYPE, STANDARD_FIELD, ALIAS_TEXT, PRIORITY, EFFECTIVE_FROM)</code> 테이블로 관리합니다. 우선순위를 두는 이유는, 한 문서에 비슷한 단어가 여러 번 나올 수 있기 때문입니다(예: 발급 안내문의 “발급일 기준” 문구 vs 실제 발급일 필드).</p>
+
+      <h2 id="sec4">4. 양식 변형과 발급기관 차이</h2>
+      <div class="table-wrap">
+        <table class="data" style="min-width:920px">
+          <thead><tr><th>변형 요소</th><th>예시(가상)</th><th>매핑이 흔들리는 지점</th><th>대응</th></tr></thead>
+          <tbody>
+            <tr><td>회사 양식</td><td>표 형식 / 문단 형식 / 영문 병기</td><td>필드 이름이 문장 속에 섞임</td><td>키-값 패턴 추출 + 별칭 사전</td></tr>
+            <tr><td>발급기관</td><td>국세청·건강보험공단·회사 자체 양식</td><td>용어·코드 차이(예: 사업장명 vs 회사명)</td><td>문서 유형별 별칭·정규화 규칙</td></tr>
+            <tr><td>발급 연도</td><td>구버전 양식, 개정 양식</td><td>항목 위치·명칭 변경</td><td>양식 버전 추정·버전별 룰</td></tr>
+            <tr><td>전자 발급</td><td>전자서명 확인서·발급번호·QR</td><td>핵심 필드 외 확인 정보 추가</td><td>확인 정보(발급번호·검증 URL) 필드 유지</td></tr>
+            <tr><td>다중 페이지</td><td>급여명세서 여러 장, 표 이어짐</td><td>페이지 간 헤더·합계 중복</td><td>페이지 묶음·중복 행 제거 규칙</td></tr>
+            <tr><td>도장·서명</td><td>직인, 대표이사 서명, 전자서명</td><td>인식 안 됨·위변조 의심</td><td>필수 아님(정책) + 위변조 플래그</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2 id="sec5">5. 실패 케이스 카탈로그</h2>
+      <p>실패를 미리 목록으로 만들어 두면, “왜 이 건이 수기검수로 갔는가”를 사유 코드로 설명할 수 있습니다.</p>
+      <div class="table-wrap">
+        <table class="data" style="min-width:960px">
+          <thead><tr><th>실패 유형</th><th>사유 코드(가상)</th><th>예시</th><th>판정 분기</th></tr></thead>
+          <tbody>
+            <tr><td>필수 필드 누락</td><td><code>RV-DOC-MISSING</code></td><td>재직상태 항목이 양식에 없음</td><td>수기검수 또는 보완요청</td></tr>
+            <tr><td>저신뢰(판독 불명확)</td><td><code>RV-CONF-LOW</code></td><td>도장·워터마크와 글자 겹침</td><td>수기검수(해당 필드만)</td></tr>
+            <tr><td>오인식</td><td><code>RV-OCR-MISREAD</code></td><td><code>0</code>↔<code>O</code>, <code>1</code>↔<code>l</code>, 금액 한 자리 오독</td><td>대조 단계에서 불일치로 발현 → 수기검수</td></tr>
+            <tr><td>양식 불일치</td><td><code>RV-FORM-UNKNOWN</code></td><td>처음 보는 회사 양식</td><td>수기검수·양식 학습 후보</td></tr>
+            <tr><td>발급일 경과</td><td><code>RV-DOC-EXPIRED</code></td><td>소득금액증명원 발급 후 90일 경과 등</td><td>보완요청</td></tr>
+            <tr><td>대조 불일치</td><td><code>RV-MATCH-DIFF</code></td><td>회사명·소득금액이 입력값·마이데이터와 다름</td><td>수기검수·사유 확인</td></tr>
+            <tr><td>위변조 의심</td><td><code>RV-FORGERY</code></td><td>폰트·정렬 이상, 지우고 덧쓴 흔적, 해시 불일치</td><td>에스컬레이션·검증불가</td></tr>
+            <tr><td>다중 페이지 합계 오류</td><td><code>RV-DOC-SUM</code></td><td>페이지별 실지급액 합계 ≠ 총액</td><td>수기검수</td></tr>
+            <tr><td>판독 불가</td><td><code>RV-DOC-UNREADABLE</code></td><td>회전·흐림·저해상도, 암호 걸린 PDF</td><td>재인식 → 보완요청</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2 id="sec6">6. 실패를 ‘정상 분기’로 바꾸는 판정 의사코드</h2>
+      <pre class="pre-block"><span class="kw">FUNCTION</span> <span class="fn">verifyCert</span>(doc, application, mydata):
+    fields ← extract(doc)                        <span class="cm"># 별칭 사전·양식 규칙</span>
+    <span class="kw">IF</span> doc.unreadable: <span class="kw">RETURN</span> RESUBMIT("RV-DOC-UNREADABLE")
+    <span class="kw">IF</span> forgerySignal(doc): <span class="kw">RETURN</span> ESCALATE("RV-FORGERY")
+
+    missing ← requiredFields(doc.type) − fields.keys
+    <span class="kw">IF</span> missing not empty: <span class="kw">RETURN</span> REVIEW("RV-DOC-MISSING", missing)
+
+    <span class="kw">IF</span> issueDateExpired(fields.issueDate, doc.type):
+        <span class="kw">RETURN</span> RESUBMIT("RV-DOC-EXPIRED")
+
+    low ← [f <span class="kw">FOR</span> f <span class="kw">IN</span> fields <span class="kw">IF</span> f.confidence &lt; threshold(f)]
+    <span class="kw">IF</span> low not empty: <span class="kw">RETURN</span> REVIEW("RV-CONF-LOW", low)
+
+    diffs ← compare3Way(fields, application, mydata)   <span class="cm"># 03편 3자 대조</span>
+    <span class="kw">IF</span> diffs.critical not empty: <span class="kw">RETURN</span> REVIEW("RV-MATCH-DIFF", diffs)
+    <span class="kw">IF</span> diffs.nonCritical not empty: <span class="kw">RETURN</span> REVIEW("RV-MATCH-PARTIAL", diffs)
+
+    <span class="kw">RETURN</span> AUTO_PASS(fields)</pre>
+      <p>핵심은 각 실패 유형이 <strong>하나의 결과 코드</strong>를 갖는다는 것입니다. 검수자는 “이 건은 <code>RV-MATCH-DIFF</code>인데 소득금액만 1원 차이”처럼 사유를 바로 읽고 처리할 수 있고, 운영자는 유형별 발생률을 보고 양식·규칙을 개선합니다.</p>
+
+      <h2 id="sec7">7. 검수·에스컬레이션·라벨 환류</h2>
+      <ul>
+        <li><strong>검수 화면</strong> — 실패 유형·낮은 필드·원본 이미지 위치·원시 값·정규화 값을 함께 보여 주고, 검수자가 확정·수정·보완요청 중 하나를 고르게 합니다.</li>
+        <li><strong>에스컬레이션</strong> — 위변조 의심·반복 보완 실패·고액 건은 별도 큐로 보내고, 사유·담당자·기한을 남깁니다.</li>
+        <li><strong>양식 학습 후보</strong> — <code>RV-FORM-UNKNOWN</code>으로 분류된 새 양식은 검수 결과를 라벨로 남겨 별칭·룰 추가 후보로 등록합니다.</li>
+        <li><strong>피드백 루프</strong> — 검수 수정률이 높은 필드는 별칭·정규화·임계값을 조정하는 근거가 됩니다. “검수 결과”를 시스템 밖으로 버리지 마세요.</li>
+      </ul>
+
+      <h2 id="sec8">8. 현업에서 자주 틀리는 것 — 체크리스트</h2>
+      <ul>
+        <li><strong>서류 유형별 표준 필드가 없다</strong> — 문서마다 제각각 파싱하면 비교가 불가능합니다. 유형×표준 필드 매트릭스를 만듭니다.</li>
+        <li><strong>별칭 사전 없이 키워드 하나로 찾는다</strong> — <code>회사명</code>만 찾으면 <code>사업장명</code>·<code>근무처</code>를 놓칩니다.</li>
+        <li><strong>양식 변형을 예외로만 처리한다</strong> — 새 양식을 실패 유형으로 분류하고 라벨·룰로 흡수합니다.</li>
+        <li><strong>발급일 유효기간 검증을 빠뜨린다</strong> — 오래된 서류가 통과됩니다. 서류 유형별 유효기간을 룰로 둡니다.</li>
+        <li><strong>다중 페이지 합계를 검증하지 않는다</strong> — 급여명세서 월별 합계·중복 월을 확인합니다.</li>
+        <li><strong>위변조 신호를 단순 저신뢰로 묶는다</strong> — 위변조 의심은 별도 에스컬레이션입니다.</li>
+        <li><strong>검수 결과를 환류하지 않는다</strong> — 가장 좋은 개선 데이터를 버리는 셈입니다.</li>
+      </ul>
+
+      <h2 id="sec9">9. 필드 매핑 명세서 작성 예시 — 재직증명서 한 장</h2>
+      <p>매핑 명세서는 “이 문서는 어떤 표준 필드 7개를, 어떤 별칭으로, 어떤 정규화를 거쳐 뽑는다”를 한 장으로 적은 것입니다. 아래는 가상의 재직증명서(<code>EMPLOYMENT_CERT</code>) 명세 예시입니다.</p>
+      <div class="table-wrap">
+        <table class="data" style="min-width:940px">
+          <thead><tr><th>표준 필드</th><th>찾는 별칭</th><th>정규화</th><th>필수</th><th>검증</th></tr></thead>
+          <tbody>
+            <tr><td><code>personName</code></td><td>성명, 이름</td><td>공백 제거</td><td>Y</td><td>신청인 성명과 대조</td></tr>
+            <tr><td><code>companyName</code></td><td>회사명, 상호, 근무처</td><td>법인 표기 통일</td><td>Y</td><td>신청 입력값·마이데이터 대조</td></tr>
+            <tr><td><code>businessNo</code></td><td>사업자등록번호</td><td>구분자 제거, 체크섬</td><td>N</td><td>형식·체크섬 검증</td></tr>
+            <tr><td><code>hireDate</code></td><td>입사일, 입사일자</td><td>날짜 ISO</td><td>Y</td><td>미래 날짜 불가</td></tr>
+            <tr><td><code>employmentStatus</code></td><td>재직, 재직중, 재직 중</td><td>코드 매핑(ACTIVE)</td><td>Y</td><td>허용 코드 집합</td></tr>
+            <tr><td><code>position</code></td><td>직위, 직책</td><td>공백 제거</td><td>N</td><td>참고 항목</td></tr>
+            <tr><td><code>issueDate</code></td><td>발급일, 발급일자</td><td>날짜 ISO</td><td>Y</td><td>유효기간 경과 여부</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>명세서를 작성할 때 순서는 이렇습니다. ① 이 서류로 <strong>무엇을 비교·판정</strong>할지 정한다(성명·회사·재직 상태). ② 비교에 쓰는 필수 필드를 먼저 정하고, 참고 항목은 선택으로 둔다. ③ 각 필드의 별칭과 정규화·검증 규칙을 적는다. ④ 실제 문서 샘플 3~5종에 돌려 보고, 빠지는 별칭과 실패 유형을 보완한다.</p>
+      <div class="callout">
+        <strong>명세서가 없으면 회귀 테스트도 없다</strong> — 매핑 명세서의 각 행이 테스트 케이스의 기준이 됩니다. 양식 변형이 추가되면 명세서에 샘플과 기대값을 추가하고, 골든 셋으로 재검증합니다. “이 필드가 왜 이렇게 뽑혔나”를 명세서 한 장으로 설명할 수 있으면 인수인계도 빨라집니다.
+      </div>
+
+      <h2 id="faq">10. FAQ</h2>
+      <div class="faq-item"><h3>재직증명서와 건강보험 자격득실확인서를 어떻게 교차 검증하나요?</h3><p>두 서류의 <strong>회사명·입사일(자격취득일)·재직 상태</strong>를 표준 필드로 정규화한 뒤 비교합니다. 재직증명서의 회사명과 건강보험의 사업장명이 다르면 법인명·상호 차이인지 실제 불일치인지 확인이 필요합니다. 교차 검증은 어느 한 서류만으로는 알 수 없는 불일치를 잡아 주는 역할을 합니다.</p></div>
+      <div class="faq-item"><h3>발급일이 오래된 서류는 무조건 반려인가요?</h3><p>서류 유형·기관 정책에 따릅니다. 소득금액증명원처럼 귀속연도 기준으로 발급되는 서류와 재직증명서처럼 최근 발급일이 중요한 서류는 유효기간 기준이 다를 수 있습니다. 유효기간과 판정 기준을 서류 유형별 룰로 두고, 경과 시 보완요청 사유(<code>RV-DOC-EXPIRED</code>)를 남깁니다.</p></div>
+      <div class="faq-item"><h3>새로운 회사 양식이 계속 들어오는데 어떻게 대응하나요?</h3><p>양식이 바뀔 때마다 코드를 고치는 대신, ① 문서 유형·양식 버전을 추정하고 ② 별칭 사전·정규화 규칙으로 흡수하며 ③ 흡수되지 않는 건은 <code>RV-FORM-UNKNOWN</code>으로 분류해 검수 결과를 라벨로 쌓는 흐름을 만듭니다. 검수 데이터가 충분히 쌓이면 룰·별칭을 추가합니다.</p></div>
+
+      <div class="callout">
+        <strong>면책 및 작성 기준</strong> — 이 글의 은행명(가온은행), 서류 코드·필드·사유 코드·유효기간은 모두 설명을 위한 <strong>가상 예시</strong>이며 특정 금융기관의 실제 기준과 관계없습니다. 실제 서류 요건·유효기간은 해당 기관의 여신규정과 요구사항 정의서를 확인하세요. 작성 기준일: 2026년 12월 25일.
+      </div>
+
+      <nav class="pill-links" aria-label="이전·다음 글" style="margin-top:30px">
+        <a class="pill-link" href="10-reconciliation-patterns.html">← 이전 글 · 배치·실시간 대사와 알람</a>
+        <a class="pill-link" href="01-dsr-dti-ltv.html">다음 글 · 규칙엔진의 DSR·DTI·LTV →</a>
+      </nav>
+
+      <div class="related">
+        <h2>이어서 보면 좋은 글</h2>
+        <div class="related-grid">
+          <a class="related-card" href="08-ocr-normalization-confidence.html"><small>가이드 · 데이터·검증</small><strong>OCR 추출값 정규화와 신뢰도(Confidence) 임계값 설계</strong></a>
+          <a class="related-card" href="09-mydata-consent-model.html"><small>가이드 · 데이터·검증</small><strong>마이데이터 연동 데이터 모델과 동의 이력 관리</strong></a>
+        </div>
+      </div>
+    </article>
+
+    <div style="margin: 34px 0 56px">
+      <div class="ebook-banner compact" id="ebook">
+      <div>
+        <span class="badge badge-gold">크몽 전자책 · 출시 예정</span>
+        <h2>더 깊은 설계는 『금융SI 여신 초보 취준생 이 정도는 알고 가자』에서</h2>
+        <p>가상 은행 ‘가온은행’의 개인여신심사 프로젝트를 6장·44쪽으로 따라갑니다. 이 사이트의 글과 시뮬레이터가 다루는 규칙을 <span class="ebook-book">ERD·전문(요청/응답)·테이블 정의서, 테스트 시나리오, 면접 질문</span>까지 확장한 전자책입니다. 크몽 출시를 준비 중이며, 출시되면 이 카드에 공식 링크를 연결합니다.</p>
+      </div>
+      <ul class="ebook-contents">
+        <li><strong>44쪽 · 6장</strong>여신심사 실무 입문 커리큘럼</li>
+        <li><strong>도표 6종</strong>흐름·상태 전이·ERD 한눈에</li>
+        <li><strong>대외 전문 예시</strong>CB·스크래핑·OCR 검증(가상)</li>
+        <li><strong>테스트 21건</strong>단위·통합·엣지 케이스</li>
+        <li><strong>용어사전 55선</strong>현업·면접 필수 용어</li>
+        <li><strong>면접 17선</strong>질문 유형과 답변 프레임</li>
+      </ul>
+    </div>
+    </div>
+  </div>
+</main>
+<footer class="site-footer">
+  <div class="container footer-grid">
+    <div class="footer-brand">
+      <div class="brand-line"><span class="brand-mark" aria-hidden="true">여</span> 여신노트</div>
+      <p>금융 SI 여신심사 취준생·신입을 위한 실무 노트. 여신심사 프로젝트에 처음 투입되는 신입 개발자·분석가·취준생이 신청·심사·검증·실행·테스트의 흐름을 로직과 시뮬레이터로 익히는 실무 사이트입니다.</p>
+      <p class="footer-note">모든 사례·수치는 가상 예시이며 특정 금융기관의 내부 기준이 아닙니다. 계산기 결과는 참고용 시뮬레이션입니다.</p>
+    </div>
+    <div>
+      <h3>시뮬레이터</h3>
+      <ul class="footer-links">
+        <li><a href="../calculators/dsr.html">DSR·한도 산식 시뮬레이터</a></li>
+        <li><a href="../calculators/repayment.html">상환 스케줄 검증기</a></li>
+        <li><a href="../calculators/ltv.html">LTV·방공제 규칙 시뮬레이터</a></li>
+      </ul>
+    </div>
+    <div>
+      <h3>실무 가이드</h3>
+      <ul class="footer-links">
+        <li><a href="../articles/01-dsr-dti-ltv.html">규칙엔진의 DSR·DTI·LTV</a></li>
+        <li><a href="../articles/02-credit-review-flow.html">여신심사 흐름과 상태 코드</a></li>
+        <li><a href="../articles/03-ocr-idp-verification.html">OCR·IDP 3자 대조 설계</a></li>
+        <li><a href="../index.html#roadmap">20편 로드맵</a></li>
+      </ul>
+    </div>
+    <div>
+      <h3>운영·정책</h3>
+      <ul class="footer-links">
+        <li><a href="../about.html">여신노트 소개</a></li>
+        <li><a href="../privacy.html">개인정보처리방침</a></li>
+        <li><a href="../terms.html">이용약관</a></li>
+        <li><a href="../contact.html">문의하기</a></li>
+      </ul>
+    </div>
+  </div>
+  <div class="container footer-bottom">
+    <p>© 2026 여신노트 · 운영: 여신노트 편집팀 (K칼라)</p>
+    <p>문의: <a href="mailto:contact@yeoshinnote.com">contact@yeoshinnote.com</a></p>
+  </div>
+</footer>
+</body>
+</html>

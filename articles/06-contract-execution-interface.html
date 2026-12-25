@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>약정·실행 단계의 대외 전문(요청/응답)과 실행 대사 | 여신노트</title>
+<meta name="description" content="약정 체결·원장 실행 단계에서 주고받는 대외 전문(요청/응답) 레이아웃, 전문 상태 코드(정상·업무오류·시스템오류·타임아웃), 멱등성 키, 실행 대사와 불일치 재처리 설계를 가상 사례로 정리합니다.">
+<meta name="author" content="여신노트 편집팀">
+<meta name="robots" content="index, follow">
+<link rel="canonical" href="https://yeoshinnote.com/articles/06-contract-execution-interface.html">
+<meta property="og:site_name" content="여신노트">
+<meta property="og:locale" content="ko_KR">
+<meta property="og:type" content="article">
+<meta property="og:title" content="약정·실행 단계의 대외 전문(요청/응답)과 실행 대사 | 여신노트">
+<meta property="og:description" content="약정 체결·원장 실행 단계에서 주고받는 대외 전문(요청/응답) 레이아웃, 전문 상태 코드(정상·업무오류·시스템오류·타임아웃), 멱등성 키, 실행 대사와 불일치 재처리 설계를 가상 사례로 정리합니다.">
+<meta property="og:url" content="https://yeoshinnote.com/articles/06-contract-execution-interface.html">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="약정·실행 단계의 대외 전문(요청/응답)과 실행 대사 | 여신노트">
+<meta name="twitter:description" content="약정 체결·원장 실행 단계에서 주고받는 대외 전문(요청/응답) 레이아웃, 전문 상태 코드(정상·업무오류·시스템오류·타임아웃), 멱등성 키, 실행 대사와 불일치 재처리 설계를 가상 사례로 정리합니다.">
+<meta name="theme-color" content="#142642">
+<link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
+<link rel="stylesheet" href="../assets/style.css">
+<script type="application/ld+json">
+[
+ {
+  "@context": "https://schema.org",
+  "@type": "Article",
+  "headline": "약정·실행 단계의 대외 전문(요청/응답)과 실행 대사",
+  "description": "약정 체결·원장 실행 단계에서 주고받는 대외 전문(요청/응답) 레이아웃, 전문 상태 코드(정상·업무오류·시스템오류·타임아웃), 멱등성 키, 실행 대사와 불일치 재처리 설계를 가상 사례로 정리합니다.",
+  "datePublished": "2026-12-25",
+  "dateModified": "2026-12-25",
+  "inLanguage": "ko-KR",
+  "mainEntityOfPage": "https://yeoshinnote.com/articles/06-contract-execution-interface.html",
+  "author": {
+   "@type": "Organization",
+   "name": "여신노트 편집팀 (K칼라)",
+   "url": "https://yeoshinnote.com/"
+  },
+  "publisher": {
+   "@type": "Organization",
+   "name": "여신노트",
+   "url": "https://yeoshinnote.com/"
+  },
+  "articleSection": "여신심사 업무 프로세스 기초"
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+   {
+    "@type": "Question",
+    "name": "실행 전문은 승인 응답과 같은 전문으로 처리하면 안 되나요?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "승인은 심사 결과를 알리는 일이고 실행은 원장에 돈을 움직이는 일입니다. 성격이 달라 전문도 분리하고, 실행 전문에는 멱등성 키·실행 ID·응답의 거래 번호처럼 재처리와 대사에 필요한 항목을 따로 둡니다. 한 전문에 두 성격을 섞으면 중복 요청·부분 실패를 구분하기 어려워집니다."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "대사에서 차이가 났을 때 자동으로 다시 실행해도 되나요?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "차이 유형에 따라 다릅니다. “내부 미확정 · 원장 완료”처럼 외부에 이미 거래가 있음이 확인되는 경우에는 상태 조회로 응답을 대조해 실행만 확정하면 됩니다. 반대로 금액 불일치·중복 거래·내부 완료·원장 미반영은 자동 재실행이 이중 거래를 만들 수 있으므로, 보류 상태로 두고 담당자 확인·감사 가능한 보정 절차를 거치는 것이 안전합니다."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "실행 대사는 얼마나 자주 돌려야 하나요?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "정해진 답은 없습니다. 보통 실행 직후에는 상태 조회 기반의 준실시간 확인(미확정 건 위주)으로 짧게, 마감 후에는 전일 실행 건 전체를 원장·전표와 맞추는 일 배치로 한 번 더 돌립니다. 어떤 차이를 어떤 주기로 누구에게 알릴지(임계값·알림 등급)를 정하는 것이 주기보다 중요합니다."
+    }
+   }
+  ]
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+   {
+    "@type": "ListItem",
+    "position": 1,
+    "name": "홈",
+    "item": null
+   },
+   {
+    "@type": "ListItem",
+    "position": 2,
+    "name": "실무 가이드",
+    "item": "https://yeoshinnote.com/index.html#roadmap"
+   },
+   {
+    "@type": "ListItem",
+    "position": 3,
+    "name": "여신심사 업무 프로세스 기초",
+    "item": "https://yeoshinnote.com/index.html#roadmap"
+   },
+   {
+    "@type": "ListItem",
+    "position": 4,
+    "name": "약정·실행 단계의 대외 전문(요청/응답)과 실행 대사",
+    "item": "https://yeoshinnote.com/articles/06-contract-execution-interface.html"
+   }
+  ]
+ }
+]
+</script>
+</head>
+<body>
+<a class="skip-link" href="#main">본문 바로가기</a>
+<header class="site-header">
+  <div class="topbar">
+    <div class="container topbar-inner">
+      <span><strong>여신노트</strong> · 금융 SI 여신심사 취준생·신입을 위한 실무 노트</span>
+      <a href="mailto:contact@yeoshinnote.com">contact@yeoshinnote.com</a>
+    </div>
+  </div>
+  <div class="container header-inner">
+    <a class="brand" href="../index.html" aria-label="여신노트 홈">
+      <span class="brand-mark" aria-hidden="true">여</span>
+      <span class="brand-text"><strong>여신노트</strong><small>금융 SI 여신심사 실무 노트</small></span>
+    </a>
+    <input type="checkbox" id="nav-toggle" class="nav-toggle" aria-label="메뉴 열기">
+    <label for="nav-toggle" class="nav-burger" aria-hidden="true"><span></span><span></span><span></span></label>
+    <nav class="site-nav" aria-label="주요 메뉴">
+        <a href="../index.html#calculators">시뮬레이터</a>
+        <a href="../index.html#roadmap" aria-current="page">실무 가이드</a>
+        <a href="../index.html#ebook">전자책</a>
+        <a href="../about.html">소개</a>
+        <a href="../contact.html">문의</a>
+        <a class="nav-cta" href="../calculators/dsr.html">DSR 시뮬레이터</a>
+    </nav>
+  </div>
+</header>
+<main id="main">
+  <section class="page-hero">
+    <div class="container">
+      <nav class="breadcrumb" aria-label="현재 위치"><ol><li><a href="../index.html">홈</a></li><li><a href="../index.html#roadmap">실무 가이드</a></li><li><a href="../index.html#roadmap">여신심사 업무 프로세스 기초</a></li><li aria-current="page">약정·실행 전문과 실행 대사</li></ol></nav>
+      <span class="eyebrow">CATEGORY A · 여신심사 업무 프로세스 기초</span>
+      <h1>약정·실행 단계의 대외 전문(요청/응답)과 실행 대사</h1>
+      <p class="lead">승인이 나도 돈은 아직 움직이지 않았습니다. 약정 전자서명·원장 이체·전표 분개로 이어지는 실행 구간에서 전문(요청/응답)을 어떻게 설계하고, 타임아웃·중복 응답·불일치를 어떻게 대사하는지 정리합니다.</p>
+      <div class="meta-row"><span>발행 2026-12-25</span><span>·</span><span>약 14분</span><span>·</span><span>여신노트 편집팀 (K칼라)</span></div>
+    </div>
+  </section>
+
+  <div class="container">
+    <article class="article-body">
+      <nav class="toc" aria-label="목차">
+        <strong>목차</strong>
+        <ol>
+          <li><a href="#sec1">승인과 실행 사이에 있는 세 개의 문</a></li>
+          <li><a href="#sec2">약정 데이터 — 서명·약정서 해시·약정 상태</a></li>
+          <li><a href="#sec3">실행 전문(요청/응답) 레이아웃</a></li>
+          <li><a href="#sec4">응답 코드와 ‘결과 미확인(UNKNOWN)’ 처리</a></li>
+          <li><a href="#sec5">실행 전문의 멱등성·재전송·타임아웃 규칙</a></li>
+          <li><a href="#sec6">실행 대사 — 무엇을 무엇과 맞추는가</a></li>
+          <li><a href="#sec7">불일치 유형과 재처리 절차</a></li>
+          <li><a href="#sec8">현업에서 자주 틀리는 것 — 체크리스트</a></li>
+          <li><a href="#faq">FAQ</a></li>
+        </ol>
+      </nav>
+
+      <p>승인 통보가 나갔다고 대출이 끝난 것은 아닙니다. 고객이 약정서에 서명하고, 원장에 대출 계좌가 열리며, 고객 계좌로 돈이 이체되고, 전표가 분개되어야 비로소 ‘실행 완료’입니다. 이 구간은 <strong>내부 시스템과 대외 기관(원장·이체망·보증기관)이 전문(요청/응답)을 주고받는</strong> 곳이라, 지연·타임아웃·중복 응답·부분 실패가 일상적으로 발생합니다.</p>
+      <p>이 글은 가상 은행 <strong>가온은행</strong>의 비대면 신용대출 1건이 약정(<code>EX-600</code> ~ <code>EX-610</code>)에서 실행(<code>EX-620</code>)으로 넘어가는 과정을 예로 들어, 약정 데이터, 실행 전문 레이아웃, 응답 코드, 결과 미확인 처리, 실행 대사(reconciliation) 설계를 정리합니다. 전문 ID·계좌·금액·응답 코드는 모두 설명을 위한 가상 예시이며, 실제 전문 규격은 각 기관의 인터페이스 정의서를 따릅니다.</p>
+
+      <div class="callout callout-green">
+        <strong>이 글에서 배우는 것</strong>
+        <ul>
+          <li>약정(전자서명·약정서 해시)과 실행(계좌 개설·이체·전표 분개)의 데이터 흐름</li>
+          <li>공통 헤더 + 본문으로 구성된 실행 전문(요청/응답) 레이아웃 설계 예시</li>
+          <li>정상·업무 오류·시스템 오류·타임아웃(결과 미확인) 4분류와 재시도 가능 여부 판단</li>
+          <li>타임아웃 후 상태 조회 전문으로 결과를 확정하는 ‘확인 우선’ 패턴</li>
+          <li>요청·응답·원장·내부 테이블을 맞추는 실행 대사 항목과 불일치 재처리 절차</li>
+        </ul>
+      </div>
+
+      <h2 id="sec1">1. 승인과 실행 사이에 있는 세 개의 문</h2>
+      <p>승인(<code>DN-510</code>) 후 실행(<code>EX-620</code>)까지는 세 단계를 거칩니다.</p>
+      <ol class="step-list">
+        <li><strong>약정 체결(EX-600 → EX-610)</strong>고객에게 승인 조건과 약정서를 제시하고 전자서명을 받아 약정번호·서명 해시·약정일시를 저장합니다. 승인 유효기간(예: 5영업일)을 넘기면 <code>EX-690</code>으로 종결됩니다.</li>
+        <li><strong>실행 요청(EX-610 → EX-620)</strong>약정이 확정되면 실행 전문을 만들어 원장에 대출 계좌 개설·기표를 요청하고, 고객 계좌로 이체를 요청합니다.</li>
+        <li><strong>실행 확정·사후관리 인계(EX-620 → PM-710)</strong>원장 응답과 이체 결과를 확인해 실행을 확정하고, 상환 스케줄·대출 계좌 상태를 사후관리로 넘깁니다.</li>
+      </ol>
+      <div class="callout">
+        <strong>핵심 관점</strong> — 약정·실행 구간의 모든 요청에는 <strong>“이 요청이 이미 처리되었는가?”</strong>를 확인할 수 있는 키(실행 ID·멱등성 키)가 있어야 합니다. 응답을 받지 못했을 때 새로 다시 실행하는 것이 아니라, <strong>같은 키로 결과를 조회해 확정</strong>하는 것이 기본 동작입니다.
+      </div>
+
+      <h2 id="sec2">2. 약정 데이터 — 서명·약정서 해시·약정 상태</h2>
+      <div class="table-wrap">
+        <table class="data" style="min-width:880px">
+          <thead><tr><th>항목</th><th>예시(가상)</th><th>왜 저장하는가</th></tr></thead>
+          <tbody>
+            <tr><td>약정번호 <code>CONTRACT_ID</code></td><td>CT-20261225-0001</td><td>실행·사후관리의 기준 키</td></tr>
+            <tr><td>승인 참조 <code>DECISION_ID</code></td><td>DC-20261225-0001</td><td>어떤 결정(금액·금리·조건)으로 약정했는지 연결</td></tr>
+            <tr><td>약정서 버전 <code>TERMS_VERSION</code></td><td>LOAN-TERMS-2026.12</td><td>약관 개정 후에도 당시 약정서 내용을 재현</td></tr>
+            <tr><td>서명 해시 <code>SIGN_HASH</code></td><td>sha256:...</td><td>전자서명 대상 문서가 변조되지 않았음을 검증</td></tr>
+            <tr><td>약정일시 <code>CONTRACTED_AT</code></td><td>2026-12-25T10:15:00+09:00</td><td>승인 유효기간·약정 기한 계산</td></tr>
+            <tr><td>약정 상태 <code>STATUS</code></td><td>EX-610</td><td>약정 완료·해지·기한 만료 등 상태 관리</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>약정 데이터에서 자주 빠지는 것이 <strong>약정서 버전과 서명 해시</strong>입니다. 금리·수수료·상환방식이 약정서에 명시되므로, 나중에 “약정 당시 조건이 무엇이었나”를 문장이 아니라 <strong>문서 버전 + 해시</strong>로 확인할 수 있어야 합니다. 서명 대상 문서(전자문서)와 저장된 해시가 다르면 약정 자체를 다시 확인해야 합니다.</p>
+
+      <h2 id="sec3">3. 실행 전문(요청/응답) 레이아웃</h2>
+      <p>대외 전문은 <strong>공통 헤더 + 본문</strong> 구조로 설계합니다. 공통 헤더에는 전문 ID·추적 ID·기관 코드·전문 버전·송신 시각·멱등성 키가 들어가고, 본문에는 그 전문에만 필요한 업무 항목이 들어갑니다.</p>
+      <pre class="pre-block"><span class="cm">// 실행 요청 (ifId: EXEC-REQ-01) — 가상</span>
+{
+  "header": {
+    "ifId": "EXEC-REQ-01",
+    "messageVersion": "1.2",
+    "reqId": "RQ-20261225-0001",          <span class="cm">// 추적 ID</span>
+    "idempotencyKey": "EXE-20261225-0001", <span class="cm">// 실행 1건당 1개</span>
+    "institutionCode": "GAON",
+    "sentAt": "2026-12-25T10:15:05+09:00"
+  },
+  "body": {
+    "executionId": "EXE-20261225-0001",
+    "contractId": "CT-20261225-0001",
+    "productCode": "CRD-01",
+    "loanAccountNo": "가상계좌-0001",
+    "disbursementAccount": "가상계좌-고객",
+    "amount": 48000000,                     <span class="cm">// 원 단위 정수</span>
+    "termMonths": 60,
+    "repaymentType": "EQUAL",
+    "appliedRate": 5.25,
+    "contractHash": "sha256:..."
+  }
+}</pre>
+      <pre class="pre-block"><span class="cm">// 실행 응답 (ifId: EXEC-RES-01) — 가상</span>
+{
+  "header": { "ifId": "EXEC-RES-01", "reqId": "RQ-20261225-0001", "receivedAt": "2026-12-25T10:15:06+09:00" },
+  "body": {
+    "executionId": "EXE-20261225-0001",
+    "resultCode": "0000",
+    "resultMessage": "NORMAL",
+    "bankTxnId": "TX-20261225-0001",        <span class="cm">// 원장 거래 번호</span>
+    "executedAmount": 48000000,
+    "executedAt": "2026-12-25T10:15:06+09:00"
+  }
+}</pre>
+      <p>설계 시 헤더와 본문의 경계를 명확히 하는 것이 중요합니다. <strong>추적·재처리에 필요한 값(reqId, idempotencyKey, 시각)</strong>은 헤더로 올리고, <strong>업무 거래의 내용(금액·계좌·조건)</strong>은 본문에 둡니다. 모든 전문에 같은 헤더 구조를 쓰면 로그·모니터링·재처리 도구도 하나로 통일됩니다.</p>
+
+      <h2 id="sec4">4. 응답 코드와 ‘결과 미확인(UNKNOWN)’ 처리</h2>
+      <p>응답 코드를 ‘성공/실패’ 2분류로 설계하면 재처리 판단을 할 수 없습니다. 최소한 <strong>정상 · 업무 오류 · 시스템 오류 · 타임아웃(결과 미확인)</strong> 네 가지로 나눕니다.</p>
+      <div class="table-wrap">
+        <table class="data" style="min-width:900px">
+          <thead><tr><th>결과 코드(가상)</th><th>분류</th><th>예시</th><th>재시도 가능?</th><th>처리</th></tr></thead>
+          <tbody>
+            <tr><td><code>0000</code></td><td>정상</td><td>기표·이체 완료</td><td>—</td><td>실행 확정, 전표 분개, 사후관리 인계</td></tr>
+            <tr><td><code>E001</code> ~ <code>E199</code></td><td>업무 오류</td><td>계좌 불일치, 한도 초과, 약정 조건 불일치</td><td>아니요(조건을 고쳐야 함)</td><td>실행 실패로 확정, 사유 코드 기록, 고객·담당자 안내</td></tr>
+            <tr><td><code>E900</code> ~ <code>E999</code></td><td>시스템 오류</td><td>원장 일시 장애, 처리 지연</td><td>예(같은 멱등성 키로)</td><td>지연 재시도, 재시도 한도 초과 시 보류·운영 알림</td></tr>
+            <tr><td><code>TIMEOUT</code></td><td>결과 미확인</td><td>응답 시간 초과, 연결 끊김</td><td><strong>재요청 전에 조회</strong></td><td>UNKNOWN 상태 유지 → 상태 조회 전문으로 확정</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="callout callout-warn">
+        <strong>타임아웃은 실패가 아니다</strong> — 타임아웃은 “원장에서 처리됐는지 모른다”는 뜻입니다. 여기서 곧바로 실패로 처리하거나 새 멱등성 키로 다시 요청하면 <strong>이중 실행(두 번 기표·두 번 이체)</strong>이 날 수 있습니다. 타임아웃 후에는 반드시 같은 <code>executionId</code>로 <strong>실행 상태 조회 전문</strong>(예: <code>EXEC-INQ-01</code>)을 호출해 결과를 확정합니다.
+      </div>
+      <p>상태 조회 전문의 응답은 세 가지로 해석합니다. ① 이미 성공(<code>bankTxnId</code> 있음) → 실행 확정. ② 처리 전·미존재 → 같은 멱등성 키로 재요청 가능. ③ 아직 처리 중 → 잠시 후 다시 조회. 이 세 갈래를 코드로 명확히 나누면 “타임아웃 후 재처리” 로직이 단순해집니다.</p>
+
+      <h2 id="sec5">5. 실행 전문의 멱등성·재전송·타임아웃 규칙</h2>
+      <ul>
+        <li><strong>멱등성 키는 실행 1건당 1개</strong> — <code>executionId</code>(또는 <code>idempotencyKey</code>)는 실행 요청을 만들 때 한 번 발급하고, 재전송·재시도에도 같은 값을 씁니다. 새 요청을 만들 때만 새 키를 발급합니다.</li>
+        <li><strong>응답 저장 후 재전송에 재사용</strong> — 내부 실행 테이블에 <code>IDEMPOTENCY_KEY</code> 유니크와 응답 요약을 저장하고, 같은 키로 요청이 오면 새로 원장을 호출하지 않고 저장된 결과를 돌려줍니다.</li>
+        <li><strong>재시도는 지수 백오프로</strong> — 시스템 오류·결과 미확인은 짧은 간격으로 연속 재시도하지 말고, 간격을 늘려 가며 제한 횟수(예: 3회)까지 시도합니다. 초과하면 보류 상태와 운영 알림으로 넘깁니다.</li>
+        <li><strong>타임아웃 값은 전문별로 정의</strong> — 기관·전문마다 응답 시간 특성이 다릅니다. 타임아웃을 짧게 잡으면 미확인이 잦아지고, 길게 잡으면 자원이 묶입니다. 전문별 목표 응답 시간과 타임아웃을 문서화합니다.</li>
+        <li><strong>실행 상태는 단일 상태 코드로</strong> — <code>EXEC_REQUESTED → EXEC_UNKNOWN → EXEC_CONFIRMED / EXEC_FAILED</code>. ‘기표 완료’, ‘이체 완료’ 같은 세부 플래그는 보조로만 둡니다.</li>
+      </ul>
+
+      <h2 id="sec6">6. 실행 대사 — 무엇을 무엇과 맞추는가</h2>
+      <p>대사(reconciliation)는 <strong>서로 다른 출처의 같은 사실</strong>을 맞추는 작업입니다. 실행 구간에서는 최소 세 출처를 맞춥니다 — 내부 실행 테이블, 원장 응답(거래 번호·금액), 이체·전표 결과.</p>
+      <div class="table-wrap">
+        <table class="data" style="min-width:940px">
+          <thead><tr><th>대사 항목</th><th>출처 A</th><th>출처 B</th><th>불일치 의미</th></tr></thead>
+          <tbody>
+            <tr><td>실행 존재 여부</td><td>내부 실행 <code>EXECUTION</code>(확정 건)</td><td>원장 거래 내역(<code>bankTxnId</code>)</td><td>내부는 완료인데 원장에 없음 → 미반영·오류</td></tr>
+            <tr><td>금액</td><td><code>amount</code></td><td><code>executedAmount</code></td><td>금액 차이 → 부분 실행·단위 오류</td></tr>
+            <tr><td>상태</td><td>내부 상태(<code>EXEC_CONFIRMED</code>)</td><td>원장 상태(기표·취소)</td><td>한쪽만 완료 → 보정 필요</td></tr>
+            <tr><td>중복 여부</td><td>실행 1건(<code>executionId</code>)</td><td>전표·거래 건수</td><td>같은 실행에 거래 2건 → 이중 기표</td></tr>
+            <tr><td>전표 분개</td><td>실행 금액</td><td>분개 합계(차변=대변)</td><td>차대 불일치 → 분개 오류</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>대사는 두 주기로 돌립니다. <strong>실시간(준실시간) 대사</strong>는 실행 직후·주기적으로 미확정(<code>EXEC_UNKNOWN</code>) 건을 훑어 상태 조회로 확정합니다. <strong>일 배치 대사</strong>는 마감 후 전일 실행 건 전체를 원장·전표와 맞춰 차이를 <code>RECON_RESULT</code> 테이블에 남깁니다. 대사 결과는 “건수·금액이 일치”뿐 아니라 <strong>차이 건 목록</strong>을 만들어야 의미가 있습니다.</p>
+
+      <h2 id="sec7">7. 불일치 유형과 재처리 절차</h2>
+      <div class="table-wrap">
+        <table class="data" style="min-width:920px">
+          <thead><tr><th>불일치 유형</th><th>예시</th><th>자동 처리 가능?</th><th>조치</th></tr></thead>
+          <tbody>
+            <tr><td>내부 완료 · 원장 미반영</td><td>응답은 성공인데 원장 조회에 없음</td><td>아니요</td><td>상태 조회 재확인 → 원장 확인 요청 → 필요 시 수동 보정</td></tr>
+            <tr><td>내부 미확정 · 원장 완료</td><td>타임아웃 후 원장에 거래 존재</td><td>예</td><td>같은 <code>executionId</code>로 상태 조회 → 응답 대조 → 실행 확정</td></tr>
+            <tr><td>금액 불일치</td><td>요청 4,800만 · 응답 4,790만</td><td>아니요</td><td>실행 보류, 원인 확인(부분 실행·수수료 공제 등), 담당자 확인 후 보정</td></tr>
+            <tr><td>중복 거래</td><td>같은 실행에 원장 거래 2건</td><td>아니요</td><td>즉시 알람, 취소·환수 절차, 고객 영향 확인</td></tr>
+            <tr><td>전표 차대 불일치</td><td>분개 합계 불일치</td><td>예(재분개)</td><td>분개 취소·재생성, 재검증</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>재처리 절차는 순서를 고정해 둡니다. <strong>① 차이 발견 → ② 같은 키로 상태 조회(외부 호출 최소화) → ③ 자동 판정 가능하면 확정·재분개 → ④ 자동 판정 불가면 보류 + 담당자 할당 + 알림 → ⑤ 보정 후 대사 재실행으로 해소 확인.</strong> 이때 ⑤를 빼먹으면 “한 번 잡은 차이가 계속 남아 있는” 대사 결과표가 됩니다. 불일치 건은 <code>OPEN → ASSIGNED → RESOLVED</code> 상태를 두고, 해소 시점의 조치 내용과 담당자를 남깁니다.</p>
+
+      <h2 id="sec8">8. 현업에서 자주 틀리는 것 — 체크리스트</h2>
+      <ul>
+        <li><strong>타임아웃을 실패로 매핑한다</strong> — 결과 미확인(UNKNOWN) 상태를 두고, 상태 조회로 확정하는 경로를 만듭니다.</li>
+        <li><strong>재시도마다 새 멱등성 키를 만든다</strong> — 이중 실행의 지름길입니다. 키는 실행 1건당 1개, 재시도는 같은 키로.</li>
+        <li><strong>요청·응답·원장·전표를 대사하지 않는다</strong> — ‘응답 성공 = 실행 완료’로 간주하면 미반영·금액 차이를 놓칩니다.</li>
+        <li><strong>약정서 버전·서명 해시를 저장하지 않는다</strong> — 약정 당시 조건을 재현할 수 없습니다.</li>
+        <li><strong>부분 실패를 ‘전체 롤백’으로만 처리한다</strong> — 원장 기표는 성공했는데 이체만 실패한 경우처럼 보상 트랜잭션·수동 확인이 필요한 경로가 있습니다. 실행 단계별 상태를 나눠 기록합니다.</li>
+        <li><strong>불일치 알람의 기준(임계값)이 없다</strong> — 건수 1건은 무시, 금액 1억 이상·중복 거래는 즉시 등급처럼 <strong>차이 유형별 알림 등급</strong>을 정합니다.</li>
+        <li><strong>대사 결과를 ‘사람이 볼 표’로만 남긴다</strong> — 차이 건의 상태·담당·해소 시각이 데이터로 남아야 재발 추적과 감사가 됩니다.</li>
+      </ul>
+
+      <h2 id="faq">9. FAQ</h2>
+      <div class="faq-item"><h3>실행 전문은 승인 응답과 같은 전문으로 처리하면 안 되나요?</h3><p>승인은 심사 결과를 알리는 일이고 실행은 원장에 돈을 움직이는 일입니다. 성격이 달라 전문도 분리하고, 실행 전문에는 멱등성 키·실행 ID·응답의 거래 번호처럼 재처리와 대사에 필요한 항목을 따로 둡니다. 한 전문에 두 성격을 섞으면 중복 요청·부분 실패를 구분하기 어려워집니다.</p></div>
+      <div class="faq-item"><h3>대사에서 차이가 났을 때 자동으로 다시 실행해도 되나요?</h3><p>차이 유형에 따라 다릅니다. “내부 미확정 · 원장 완료”처럼 외부에 이미 거래가 있음이 확인되는 경우에는 상태 조회로 응답을 대조해 실행만 확정하면 됩니다. 반대로 금액 불일치·중복 거래·내부 완료·원장 미반영은 자동 재실행이 이중 거래를 만들 수 있으므로, 보류 상태로 두고 담당자 확인·감사 가능한 보정 절차를 거치는 것이 안전합니다.</p></div>
+      <div class="faq-item"><h3>실행 대사는 얼마나 자주 돌려야 하나요?</h3><p>정해진 답은 없습니다. 보통 실행 직후에는 상태 조회 기반의 준실시간 확인(미확정 건 위주)으로 짧게, 마감 후에는 전일 실행 건 전체를 원장·전표와 맞추는 일 배치로 한 번 더 돌립니다. 어떤 차이를 어떤 주기로 누구에게 알릴지(임계값·알림 등급)를 정하는 것이 주기보다 중요합니다.</p></div>
+
+      <div class="callout">
+        <strong>면책 및 작성 기준</strong> — 이 글의 은행명(가온은행), 전문 ID, 계좌번호, 응답 코드, 금액·기간은 모두 설명을 위한 <strong>가상 예시</strong>이며 특정 금융기관의 실제 전문 규격·내부 기준과 관계없습니다. 실제 구현에서는 해당 기관의 인터페이스 정의서와 여신규정을 따르세요. 작성 기준일: 2026년 12월 25일.
+      </div>
+
+      <nav class="pill-links" aria-label="이전·다음 글" style="margin-top:30px">
+        <a class="pill-link" href="05-decision-result-codes.html">← 이전 글 · 심사 결과·사유 코드 체계</a>
+        <a class="pill-link" href="07-post-loan-management.html">다음 글 · 사후관리·연체·기한이익상실 →</a>
+      </nav>
+
+      <div class="related">
+        <h2>이어서 보면 좋은 글</h2>
+        <div class="related-grid">
+          <a class="related-card" href="07-post-loan-management.html"><small>가이드 · 업무 프로세스</small><strong>사후관리 — 연체·기한이익상실·재심사 트리거 설계</strong></a>
+          <a class="related-card" href="10-reconciliation-patterns.html"><small>가이드 · 데이터·검증</small><strong>배치·실시간 대사(Reconciliation) 패턴과 불일치 알람</strong></a>
+        </div>
+      </div>
+    </article>
+
+    <div style="margin: 34px 0 56px">
+      <div class="ebook-banner compact" id="ebook">
+      <div>
+        <span class="badge badge-gold">크몽 전자책 · 출시 예정</span>
+        <h2>더 깊은 설계는 『금융SI 여신 초보 취준생 이 정도는 알고 가자』에서</h2>
+        <p>가상 은행 ‘가온은행’의 개인여신심사 프로젝트를 6장·44쪽으로 따라갑니다. 이 사이트의 글과 시뮬레이터가 다루는 규칙을 <span class="ebook-book">ERD·전문(요청/응답)·테이블 정의서, 테스트 시나리오, 면접 질문</span>까지 확장한 전자책입니다. 크몽 출시를 준비 중이며, 출시되면 이 카드에 공식 링크를 연결합니다.</p>
+      </div>
+      <ul class="ebook-contents">
+        <li><strong>44쪽 · 6장</strong>여신심사 실무 입문 커리큘럼</li>
+        <li><strong>도표 6종</strong>흐름·상태 전이·ERD 한눈에</li>
+        <li><strong>대외 전문 예시</strong>CB·스크래핑·OCR 검증(가상)</li>
+        <li><strong>테스트 21건</strong>단위·통합·엣지 케이스</li>
+        <li><strong>용어사전 55선</strong>현업·면접 필수 용어</li>
+        <li><strong>면접 17선</strong>질문 유형과 답변 프레임</li>
+      </ul>
+    </div>
+    </div>
+  </div>
+</main>
+<footer class="site-footer">
+  <div class="container footer-grid">
+    <div class="footer-brand">
+      <div class="brand-line"><span class="brand-mark" aria-hidden="true">여</span> 여신노트</div>
+      <p>금융 SI 여신심사 취준생·신입을 위한 실무 노트. 여신심사 프로젝트에 처음 투입되는 신입 개발자·분석가·취준생이 신청·심사·검증·실행·테스트의 흐름을 로직과 시뮬레이터로 익히는 실무 사이트입니다.</p>
+      <p class="footer-note">모든 사례·수치는 가상 예시이며 특정 금융기관의 내부 기준이 아닙니다. 계산기 결과는 참고용 시뮬레이션입니다.</p>
+    </div>
+    <div>
+      <h3>시뮬레이터</h3>
+      <ul class="footer-links">
+        <li><a href="../calculators/dsr.html">DSR·한도 산식 시뮬레이터</a></li>
+        <li><a href="../calculators/repayment.html">상환 스케줄 검증기</a></li>
+        <li><a href="../calculators/ltv.html">LTV·방공제 규칙 시뮬레이터</a></li>
+      </ul>
+    </div>
+    <div>
+      <h3>실무 가이드</h3>
+      <ul class="footer-links">
+        <li><a href="../articles/01-dsr-dti-ltv.html">규칙엔진의 DSR·DTI·LTV</a></li>
+        <li><a href="../articles/02-credit-review-flow.html">여신심사 흐름과 상태 코드</a></li>
+        <li><a href="../articles/03-ocr-idp-verification.html">OCR·IDP 3자 대조 설계</a></li>
+        <li><a href="../index.html#roadmap">20편 로드맵</a></li>
+      </ul>
+    </div>
+    <div>
+      <h3>운영·정책</h3>
+      <ul class="footer-links">
+        <li><a href="../about.html">여신노트 소개</a></li>
+        <li><a href="../privacy.html">개인정보처리방침</a></li>
+        <li><a href="../terms.html">이용약관</a></li>
+        <li><a href="../contact.html">문의하기</a></li>
+      </ul>
+    </div>
+  </div>
+  <div class="container footer-bottom">
+    <p>© 2026 여신노트 · 운영: 여신노트 편집팀 (K칼라)</p>
+    <p>문의: <a href="mailto:contact@yeoshinnote.com">contact@yeoshinnote.com</a></p>
+  </div>
+</footer>
+</body>
+</html>

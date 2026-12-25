@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>심사 결과 코드 체계 — 승인·조건부승인·부결·보류와 사유 코드 | 여신노트</title>
+<meta name="description" content="승인·조건부승인·부결·보류의 결과 코드와 사유 코드를 분리해 설계하는 방법, 결과 코드 계층 구조, 사유 코드 매핑 테이블, 조건부승인 조건 관리, 집계·재심사에 쓰이는 코드 설계 원칙을 정리합니다.">
+<meta name="author" content="여신노트 편집팀">
+<meta name="robots" content="index, follow">
+<link rel="canonical" href="https://yeoshinnote.com/articles/05-decision-result-codes.html">
+<meta property="og:site_name" content="여신노트">
+<meta property="og:locale" content="ko_KR">
+<meta property="og:type" content="article">
+<meta property="og:title" content="심사 결과 코드 체계 — 승인·조건부승인·부결·보류와 사유 코드 | 여신노트">
+<meta property="og:description" content="승인·조건부승인·부결·보류의 결과 코드와 사유 코드를 분리해 설계하는 방법, 결과 코드 계층 구조, 사유 코드 매핑 테이블, 조건부승인 조건 관리, 집계·재심사에 쓰이는 코드 설계 원칙을 정리합니다.">
+<meta property="og:url" content="https://yeoshinnote.com/articles/05-decision-result-codes.html">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="심사 결과 코드 체계 — 승인·조건부승인·부결·보류와 사유 코드 | 여신노트">
+<meta name="twitter:description" content="승인·조건부승인·부결·보류의 결과 코드와 사유 코드를 분리해 설계하는 방법, 결과 코드 계층 구조, 사유 코드 매핑 테이블, 조건부승인 조건 관리, 집계·재심사에 쓰이는 코드 설계 원칙을 정리합니다.">
+<meta name="theme-color" content="#142642">
+<link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
+<link rel="stylesheet" href="../assets/style.css">
+<script type="application/ld+json">
+[
+ {
+  "@context": "https://schema.org",
+  "@type": "Article",
+  "headline": "심사 결과 코드 체계 — 승인·조건부승인·부결·보류와 사유 코드",
+  "description": "승인·조건부승인·부결·보류의 결과 코드와 사유 코드를 분리해 설계하는 방법, 결과 코드 계층 구조, 사유 코드 매핑 테이블, 조건부승인 조건 관리, 집계·재심사에 쓰이는 코드 설계 원칙을 정리합니다.",
+  "datePublished": "2026-12-25",
+  "dateModified": "2026-12-25",
+  "inLanguage": "ko-KR",
+  "mainEntityOfPage": "https://yeoshinnote.com/articles/05-decision-result-codes.html",
+  "author": {
+   "@type": "Organization",
+   "name": "여신노트 편집팀 (K칼라)",
+   "url": "https://yeoshinnote.com/"
+  },
+  "publisher": {
+   "@type": "Organization",
+   "name": "여신노트",
+   "url": "https://yeoshinnote.com/"
+  },
+  "articleSection": "여신심사 업무 프로세스 기초"
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+   {
+    "@type": "Question",
+    "name": "부결 사유를 고객에게 어디까지 알려 줘야 하나요?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "고객 안내는 내부 코드가 아니라 고객용 메시지 키와 문구로 합니다. 대체로 한도 산정 결과(DSR·LTV 등으로 한도가 부족하다는 안내)나 보완이 필요한 서류처럼 고객이 다음 행동을 취할 수 있는 내용은 안내하고, 신용평가 점수·내부 등급·룰 ID처럼 기관 내부 기준이나 보안상 민감한 내용은 노출하지 않습니다. 어떤 사유를 노출할지는 코드 마스터의 노출 여부(EXPOSABLE_YN)와 고객 메시지 정책으로 정하고, 법령·약관·내부 규정을 확인합니다."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "조건부승인과 보류는 무엇이 다른가요?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "조건부승인은 고객이 조건을 수용하면 승인으로 가는 조건부 결정이고, 보류는 시스템이나 심사자가 아직 판단할 수 없어 결정을 미루는 상태입니다. 조건부승인에는 고객이 할 수 있는 조건(서류 보완, 한도 축소 수용 등)과 수용 기한이 있고, 보류에는 해제 조건·확인 주체·기한이 있습니다. 고객 행동으로 풀 수 있으면 조건부승인, 시스템 확인·재조회로 풀리면 보류로 나누면 설명이 명확해집니다."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "한 건에 사유가 여러 개면 통계는 어떻게 내나요?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "주 사유와 부 사유를 나눠 두고, 비율 집계는 주 사유를 기준으로 합니다. 부 사유 목록은 상세 분석과 검토용으로만 씁니다. 이렇게 해야 사유별 합계가 전체 건수와 맞고, “DSR 한도는 충분했지만 LTV 때문에 부결된 건”과 “DSR 때문에 부결된 건”이 섞이지 않습니다."
+    }
+   }
+  ]
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+   {
+    "@type": "ListItem",
+    "position": 1,
+    "name": "홈",
+    "item": null
+   },
+   {
+    "@type": "ListItem",
+    "position": 2,
+    "name": "실무 가이드",
+    "item": "https://yeoshinnote.com/index.html#roadmap"
+   },
+   {
+    "@type": "ListItem",
+    "position": 3,
+    "name": "여신심사 업무 프로세스 기초",
+    "item": "https://yeoshinnote.com/index.html#roadmap"
+   },
+   {
+    "@type": "ListItem",
+    "position": 4,
+    "name": "심사 결과 코드 체계 — 승인·조건부승인·부결·보류와 사유 코드",
+    "item": "https://yeoshinnote.com/articles/05-decision-result-codes.html"
+   }
+  ]
+ }
+]
+</script>
+</head>
+<body>
+<a class="skip-link" href="#main">본문 바로가기</a>
+<header class="site-header">
+  <div class="topbar">
+    <div class="container topbar-inner">
+      <span><strong>여신노트</strong> · 금융 SI 여신심사 취준생·신입을 위한 실무 노트</span>
+      <a href="mailto:contact@yeoshinnote.com">contact@yeoshinnote.com</a>
+    </div>
+  </div>
+  <div class="container header-inner">
+    <a class="brand" href="../index.html" aria-label="여신노트 홈">
+      <span class="brand-mark" aria-hidden="true">여</span>
+      <span class="brand-text"><strong>여신노트</strong><small>금융 SI 여신심사 실무 노트</small></span>
+    </a>
+    <input type="checkbox" id="nav-toggle" class="nav-toggle" aria-label="메뉴 열기">
+    <label for="nav-toggle" class="nav-burger" aria-hidden="true"><span></span><span></span><span></span></label>
+    <nav class="site-nav" aria-label="주요 메뉴">
+        <a href="../index.html#calculators">시뮬레이터</a>
+        <a href="../index.html#roadmap" aria-current="page">실무 가이드</a>
+        <a href="../index.html#ebook">전자책</a>
+        <a href="../about.html">소개</a>
+        <a href="../contact.html">문의</a>
+        <a class="nav-cta" href="../calculators/dsr.html">DSR 시뮬레이터</a>
+    </nav>
+  </div>
+</header>
+<main id="main">
+  <section class="page-hero">
+    <div class="container">
+      <nav class="breadcrumb" aria-label="현재 위치"><ol><li><a href="../index.html">홈</a></li><li><a href="../index.html#roadmap">실무 가이드</a></li><li><a href="../index.html#roadmap">여신심사 업무 프로세스 기초</a></li><li aria-current="page">심사 결과·사유 코드 체계</li></ol></nav>
+      <span class="eyebrow">CATEGORY A · 여신심사 업무 프로세스 기초</span>
+      <h1>심사 결과 코드 체계 — 승인·조건부승인·부결·보류와 사유 코드</h1>
+      <p class="lead">‘부결’ 한 줄로는 왜 부결됐는지 설명할 수 없습니다. 결과 코드와 사유 코드를 분리하고, 코드 계층·매핑 테이블·조건부승인 조건·집계 규칙까지 감사와 재심사를 견디는 코드 체계를 설계합니다.</p>
+      <div class="meta-row"><span>발행 2026-12-25</span><span>·</span><span>약 13분</span><span>·</span><span>여신노트 편집팀 (K칼라)</span></div>
+    </div>
+  </section>
+
+  <div class="container">
+    <article class="article-body">
+      <nav class="toc" aria-label="목차">
+        <strong>목차</strong>
+        <ol>
+          <li><a href="#sec1">‘부결’ 한 줄로는 설명할 수 없다</a></li>
+          <li><a href="#sec2">결과 코드 4분류 — 승인·조건부승인·부결·보류</a></li>
+          <li><a href="#sec3">사유 코드 체계 — 계층과 표기 규칙</a></li>
+          <li><a href="#sec4">룰 → 사유 코드 매핑 테이블 설계</a></li>
+          <li><a href="#sec5">조건부승인의 조건 항목과 이행 확인</a></li>
+          <li><a href="#sec6">결정 이력 테이블과 코드 생명주기</a></li>
+          <li><a href="#sec7">집계·재심사·감사에서 코드가 쓰이는 방식</a></li>
+          <li><a href="#sec8">현업에서 자주 틀리는 것 — 체크리스트</a></li>
+          <li><a href="#faq">FAQ</a></li>
+        </ol>
+      </nav>
+
+      <p>심사 화면에서 결정 버튼을 누르면 결과는 보통 네 단어 중 하나로 남습니다 — <strong>승인, 조건부승인, 부결, 보류</strong>. 그런데 고객에게 “부결되었습니다” 한 줄을 보내는 순간, 실무에서는 세 가지 질문이 곧바로 따라옵니다. “왜 부결됐는가”, “다음에 무엇을 바꾸면 되는가”, “그 결정이 당시 규정대로 내려졌는가”. 결과 코드만으로는 이 질문에 답할 수 없습니다.</p>
+      <p>이 글은 가상 은행 <strong>가온은행</strong>의 개인여신심사 결정 결과를 예로 들어, <strong>결과 코드(무엇으로 결정됐는가)</strong>와 <strong>사유 코드(왜 그렇게 결정됐는가)</strong>를 분리해 설계하는 방법, 룰에서 사유 코드로 이어지는 매핑 테이블, 조건부승인의 조건 모델, 코드의 생명주기까지 정리합니다. 코드 이름과 값은 모두 설명을 위한 가상 예시입니다.</p>
+
+      <div class="callout callout-green">
+        <strong>이 글에서 배우는 것</strong>
+        <ul>
+          <li>결과 코드와 사유 코드를 분리해야 하는 이유와, 상태 코드(AP-100 등)와의 역할 차이</li>
+          <li>승인·조건부승인·부결·보류 네 결과의 정의와 전이·재진입 경로</li>
+          <li>단계-분류-일련번호로 구성된 사유 코드 표기 규칙과 대분류 체계</li>
+          <li>룰 엔진의 바인딩 룰(binding rule)을 사유 코드·고객 메시지로 연결하는 매핑 테이블</li>
+          <li>조건부승인 조건 항목(수용 여부·이행 확인·기한)과 결정 이력 테이블 설계</li>
+          <li>다중 사유·주 사유 구분, 코드 폐기·통합 원칙, 자주 하는 실수 체크리스트</li>
+        </ul>
+      </div>
+
+      <h2 id="sec1">1. ‘부결’ 한 줄로는 설명할 수 없다</h2>
+      <p>여신심사에는 성격이 다른 세 종류의 코드가 있습니다. 이것을 섞으면 화면·통계·감사가 모두 꼬입니다.</p>
+      <div class="table-wrap">
+        <table class="data" style="min-width:820px">
+          <thead><tr><th>구분</th><th>예시(가상)</th><th>답하는 질문</th><th>저장 위치</th><th>변경 가능성</th></tr></thead>
+          <tbody>
+            <tr><td><strong>상태 코드</strong></td><td>LM-500, DN-510, DN-530</td><td>지금 어디까지 진행됐는가</td><td>신청 건 현재 상태 + 전이 이력</td><td>진행에 따라 계속 전이</td></tr>
+            <tr><td><strong>결과 코드</strong></td><td>APR(승인), CON(조건부승인), REJ(부결), HLD(보류)</td><td>결정이 무엇인가</td><td>결정 이력(회차별)</td><td>결정 시점에 확정, 재심사 시 새 회차</td></tr>
+            <tr><td><strong>사유 코드</strong></td><td>LM-DSR-01, CB-GRADE-02</td><td>왜 그 결정인가</td><td>결정 이력의 사유 목록</td><td>코드 마스터로 관리, 폐기·통합</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>결과 코드는 <strong>상태 전이를 촉발</strong>하고, 사유 코드는 <strong>결정의 근거</strong>를 담습니다. 예를 들어 상태가 <code>LM-500</code>(한도·금리 산출)에서 <code>DN-530</code>(부결)으로 넘어갈 때 결과 코드는 <code>REJ</code>, 사유 코드는 <code>LM-DSR-01</code>(DSR 한도 초과)이 남습니다. 상태 코드와 결과 코드를 하나로 합치지 않는 이유는, 같은 ‘부결’ 상태라도 사유가 다르면 고객 안내·재심사·통계가 전부 달라지기 때문입니다.</p>
+
+      <h2 id="sec2">2. 결과 코드 4분류 — 승인·조건부승인·부결·보류</h2>
+      <div class="table-wrap">
+        <table class="data" style="min-width:940px">
+          <thead><tr><th>결과 코드</th><th>의미</th><th>진입 조건(가상)</th><th>다음 단계</th><th>고객 안내</th></tr></thead>
+          <tbody>
+            <tr><td><strong>APR</strong> · 승인</td><td>요청 조건 그대로 승인</td><td>모든 한도·조건 충족, 정책 부결 사유 없음</td><td>약정 대기(EX-600). 승인 유효기간 내 약정 필요</td><td>승인 금액·금리·기간·유효기간</td></tr>
+            <tr><td><strong>CON</strong> · 조건부승인</td><td>조건을 수용하면 승인</td><td>한도·금리 조정 또는 추가 증빙·담보 조건이 필요</td><td>조건 수용 → 약정 / 미수용·기한 초과 → 취소</td><td>조건 목록과 각 조건의 수용 기한</td></tr>
+            <tr><td><strong>REJ</strong> · 부결</td><td>승인 불가</td><td>한도 0, 정책 부결, 신용·소득 기준 미달</td><td>종결. 재신청은 새 신청으로</td><td>주 사유 1건 + 안내 문구(내부 코드 비노출)</td></tr>
+            <tr><td><strong>HLD</strong> · 보류</td><td>지금은 결정할 수 없음</td><td>추가 확인 필요(CB 장애, 서류 확인 중, 예외 결재 대기)</td><td>해제 조건 충족 → 재산출(LM-500) / 기한 초과 → 부결</td><td>보류 사유와 필요한 조치, 기한</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>실무에서 가장 많이 흔들리는 경계는 <strong>조건부승인과 보류</strong>, 그리고 <strong>보류와 부결</strong>입니다. 구분 기준은 간단합니다.</p>
+      <ul>
+        <li><strong>조건부승인</strong>은 “고객이 조건을 수용하면 승인”입니다. 조건은 고객의 선택으로 이행 가능한 것이어야 합니다(증빙 보완, 한도 축소 수용, 우대금리 포기 등).</li>
+        <li><strong>보류</strong>는 “시스템 또는 심사자가 아직 판단할 수 없다”입니다. 고객 행동이 아니라 <strong>해제 조건과 확인 주체</strong>가 있어야 합니다(예: CB 재조회 성공 시 자동 해제).</li>
+        <li><strong>부결</strong>은 “현재 기준으로 승인 불가”입니다. 사유 코드와 근거 룰·룰 버전을 반드시 남기고, 어떤 조건이 바뀌면 재심사가 가능한지도 함께 정의합니다.</li>
+      </ul>
+      <div class="callout callout-warn">
+        <strong>보류를 ‘안전한 부결’로 쓰지 말 것</strong> — 판단이 어렵다고 전부 보류로 보내면 보류 큐가 무한히 쌓이고, 고객은 아무것도 통보받지 못한 채 기다립니다. 보류는 <strong>해제 조건·담당·기한</strong>이 있는 상태여야 하며, 기한이 지나면 자동으로 다음 상태(재산출 또는 부결)로 넘어가는 스케줄이 있어야 합니다.
+      </div>
+
+      <h2 id="sec3">3. 사유 코드 체계 — 계층과 표기 규칙</h2>
+      <p>사유 코드는 나중에 <strong>집계·검색·매핑</strong>에 쓰이는 식별자입니다. 사람이 읽기 좋은 문장을 코드로 쓰면 통계가 안 되고, 일련번호만 쓰면 의미를 알 수 없습니다. 그래서 <strong>단계-분류-일련번호</strong> 3단 구조가 무난합니다.</p>
+      <pre class="pre-block">형식:  {STAGE}-{CATEGORY}-{NN}
+
+STAGE     : EL(적격성) · RV(서류검증) · AS(신용·소득평가) · LM(한도·금리) · DN(결정) · EX(약정·실행)
+CATEGORY  : AGE · NAT · CREDIT · INCOME · DSR · LTV · DTI · DOC · CONF · POLICY · SYSTEM ...
+예시      : LM-DSR-01  → 한도 산출 단계의 DSR 기준 초과
+            RV-CONF-02 → 서류 검증 단계의 신뢰도 임계값 미달
+            EL-AGE-01  → 적격성 단계의 연령 요건 미충족</pre>
+      <div class="table-wrap">
+        <table class="data" style="min-width:900px">
+          <thead><tr><th>대분류</th><th>사유 코드 예시(가상)</th><th>의미</th><th>고객 노출</th><th>재심사 가능성</th></tr></thead>
+          <tbody>
+            <tr><td>적격성</td><td><code>EL-AGE-01</code>, <code>EL-NAT-01</code></td><td>연령·국적·거주 요건 미충족</td><td>노출(일반 문구)</td><td>낮음(요건 자체가 바뀌지 않으면 불가)</td></tr>
+            <tr><td>서류 검증</td><td><code>RV-DOC-01</code>(누락), <code>RV-CONF-02</code>(저신뢰), <code>RV-MATCH-01</code>(불일치)</td><td>서류 미비·판독 불가·대조 불일치</td><td>노출(보완 안내)</td><td>보완 제출 시 가능</td></tr>
+            <tr><td>신용·소득</td><td><code>AS-CREDIT-01</code>, <code>AS-INCOME-02</code></td><td>신용 상태 부적합·인정소득 산정 불가</td><td>제한적 노출</td><td>일정 기간 후 재심사</td></tr>
+            <tr><td>한도·금리</td><td><code>LM-DSR-01</code>, <code>LM-LTV-01</code>, <code>LM-PRICE-01</code></td><td>DSR·LTV·가액분기 한도에 따라 한도 0 또는 요청 금액 미달</td><td>노출(한도 안내)</td><td>조건 변경 시 가능</td></tr>
+            <tr><td>정책·규제</td><td><code>DN-POLICY-01</code>, <code>DN-REG-02</code></td><td>기관 정책·규제상 취급 제한</td><td>제한적 노출</td><td>정책 변경 시</td></tr>
+            <tr><td>시스템</td><td><code>DN-SYS-01</code></td><td>평가 불가·장애(보류 사유)</td><td>노출(잠시 후 재시도)</td><td>자동 재시도</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>표기 규칙에서 중요한 것은 <strong>코드 마스터의 존재</strong>입니다. 사유 코드는 테이블(<code>REASON_CODE</code>)에 <code>CODE, NAME, CATEGORY, CUSTOMER_MESSAGE_KEY, EXPOSABLE_YN, EFFECTIVE_FROM, EFFECTIVE_TO, STATUS</code>로 정의하고, 코드 외 문자열(“임시 사유” 등)을 자유롭게 쓰지 못하게 합니다.</p>
+
+      <h2 id="sec4">4. 룰 → 사유 코드 매핑 테이블 설계</h2>
+      <p>한도 산출 결과가 0이거나 요청 금액에 미달할 때, 룰 엔진은 “어느 룰이 최종 값을 결정했는가(binding rule)”를 반환합니다. 이 바인딩 룰을 사유 코드로 옮기는 것이 <strong>매핑 테이블</strong>의 역할입니다. 룰 이름을 고객 메시지에 직접 쓰지 않고, 매핑을 한 단계 두면 문구·노출 정책을 바꿀 때 룰을 건드리지 않아도 됩니다.</p>
+      <div class="table-wrap">
+        <table class="data" style="min-width:940px">
+          <thead><tr><th>BINDING_RULE</th><th>판정 조건(가상)</th><th>사유 코드</th><th>고객 메시지 키</th><th>우선순위</th></tr></thead>
+          <tbody>
+            <tr><td><code>DSR_LIMIT</code></td><td>최종 한도 = DSR 한도(&lt; 요청 금액)</td><td><code>LM-DSR-01</code></td><td>MSG.LM.DSR_LIMIT</td><td>1</td></tr>
+            <tr><td><code>LTV_LIMIT</code></td><td>최종 한도 = LTV 한도</td><td><code>LM-LTV-01</code></td><td>MSG.LM.LTV_LIMIT</td><td>2</td></tr>
+            <tr><td><code>PRICE_CAP</code></td><td>가액분기 한도 도달</td><td><code>LM-PRICE-01</code></td><td>MSG.LM.PRICE_CAP</td><td>3</td></tr>
+            <tr><td><code>GUARANTEE_CAP</code></td><td>보증기관 한도 도달</td><td><code>LM-GUAR-01</code></td><td>MSG.LM.GUARANTEE</td><td>4</td></tr>
+            <tr><td><code>POLICY_REJECT</code></td><td>신용 상태·연체 이력 등 정책 부결</td><td><code>DN-POLICY-01</code></td><td>MSG.DN.POLICY</td><td>0</td></tr>
+            <tr><td><code>SYSTEM_UNAVAILABLE</code></td><td>외부 조회 실패로 산출 불가</td><td><code>DN-SYS-01</code></td><td>MSG.DN.RETRY</td><td>0</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>한 건에 사유가 여러 개일 수 있습니다. 이때는 <strong>주 사유(PRIMARY_REASON)</strong>와 <strong>부 사유(REASON_LIST)</strong>를 나눕니다. 주 사유는 고객에게 먼저 안내하고 재심사·통계의 대표 값으로 쓰며, 부 사유는 내부 설명과 검토용입니다. 예를 들어 LTV 한도가 3억 500만 원이고 DSR 한도가 2억 1,127만 원이면 최종 한도를 결정한 주 사유는 <code>LM-DSR-01</code>이고, <code>LM-LTV-01</code>은 부 사유로 남습니다.</p>
+      <div class="callout">
+        <strong>고객에게 코드를 그대로 보내지 않는다</strong> — 내부 사유 코드와 고객용 문구는 별개입니다. 고객 응답에는 <code>MESSAGE_KEY</code>와 안내 문구, 필요 시 다음 행동(보완 서류, 재신청 가능 시점)만 담고, 내부 코드·룰 ID·룰 버전은 내부 이력과 감사 로그에만 남깁니다. “코드 LM-DSR-01로 부결”이라는 문구는 고객에게 아무 의미가 없고, 내부 룰 구조를 노출할 필요도 없습니다.
+      </div>
+
+      <h2 id="sec5">5. 조건부승인의 조건 항목과 이행 확인</h2>
+      <p>조건부승인은 “승인 + 조건 목록”입니다. 조건은 문장이 아니라 <strong>항목 모델</strong>로 저장해야 이행 여부를 시스템이 확인할 수 있습니다.</p>
+      <div class="table-wrap">
+        <table class="data" style="min-width:940px">
+          <thead><tr><th>조건 코드(가상)</th><th>조건 내용</th><th>이행 확인 방법</th><th>수용 기한</th><th>미이행 시</th></tr></thead>
+          <tbody>
+            <tr><td><code>COND-DOC-01</code></td><td>소득 증빙 서류 추가 제출</td><td>서류 제출·검증 상태 확인(RV-310)</td><td>3영업일</td><td>조건 미수용 → 신청 취소(AP-190)</td></tr>
+            <tr><td><code>COND-AMT-01</code></td><td>한도 축소(예: 4,800만 → 4,000만) 수용</td><td>고객 수용 응답(CONSENT/ACCEPT)</td><td>승인 유효기간 내</td><td>미수용 → 취소</td></tr>
+            <tr><td><code>COND-RATE-01</code></td><td>우대금리 일부 포기(금리 조정 수용)</td><td>고객 수용 응답</td><td>승인 유효기간 내</td><td>미수용 → 취소</td></tr>
+            <tr><td><code>COND-GUAR-01</code></td><td>보증기관 보증서 제출</td><td>보증서 수신·검증</td><td>5영업일</td><td>미이행 → 취소</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>조건 모델의 상태는 <code>PROPOSED → ACCEPTED / REJECTED / EXPIRED</code>로 관리하고, 한 신청 건의 모든 조건이 <code>ACCEPTED</code>(또는 이행 완료)일 때만 약정 단계(<code>EX-600</code>)로 넘깁니다. 조건 하나가 거절되면 결과는 취소(<code>AP-190</code>)로 종결하고 그 사유를 남깁니다.</p>
+
+      <h2 id="sec6">6. 결정 이력 테이블과 코드 생명주기</h2>
+      <p>결정은 한 번으로 끝나지 않습니다. 보류 후 재산출, 재심사, 조건 이행 후 재결정이 생기므로 <strong>회차(attempt) 단위의 결정 이력</strong>이 필요합니다.</p>
+      <div class="table-wrap">
+        <table class="data" style="min-width:900px">
+          <thead><tr><th>컬럼</th><th>타입(가상)</th><th>설명</th></tr></thead>
+          <tbody>
+            <tr><td><code>DECISION_ID</code></td><td>문자열(PK)</td><td>결정 이력 식별자</td></tr>
+            <tr><td><code>APPLICATION_ID</code></td><td>문자열(FK)</td><td>신청 건</td></tr>
+            <tr><td><code>ATTEMPT_NO</code></td><td>정수</td><td>결정 회차(재산출·재심사마다 증가)</td></tr>
+            <tr><td><code>RESULT_CODE</code></td><td>코드</td><td>APR / CON / REJ / HLD</td></tr>
+            <tr><td><code>PRIMARY_REASON</code></td><td>코드(FK)</td><td>주 사유 코드(부결·보류·조건부승인에 필수)</td></tr>
+            <tr><td><code>REASON_LIST</code></td><td>JSON</td><td>부 사유 코드 목록(검토·통계용)</td></tr>
+            <tr><td><code>BINDING_RULE</code></td><td>코드</td><td>최종 한도를 결정한 룰</td></tr>
+            <tr><td><code>RULE_VERSION</code></td><td>문자열</td><td>적용 룰 버전(재현용)</td></tr>
+            <tr><td><code>APPROVED_AMOUNT</code>, <code>APPLIED_RATE</code></td><td>숫자</td><td>승인 금액·적용 금리(가상)</td></tr>
+            <tr><td><code>DECIDED_BY</code>, <code>DECIDED_AT</code></td><td>문자열·시각</td><td>결정 주체(시스템·심사자 ID)·시각</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>코드 자체의 생명주기도 관리합니다. 사유 코드는 <strong>삭제하지 않고</strong> <code>STATUS = DEPRECATED</code>로 폐기하고, 새 코드에는 <code>EFFECTIVE_FROM</code>을 둡니다. 비슷한 사유가 여러 개 생기면 통합 매핑(<code>OLD_CODE → NEW_CODE</code>)을 남겨 과거 통계와 현재 통계를 이어 붙입니다. 코드 이름을 바꾸면 과거 데이터의 의미가 바뀌므로, 이름 변경보다 새 코드 추가를 기본으로 합니다.</p>
+
+      <h2 id="sec7">7. 집계·재심사·감사에서 코드가 쓰이는 방식</h2>
+      <ul>
+        <li><strong>부결 사유별 집계</strong> — 주 사유 코드를 기준으로 기간·상품·채널별 부결률을 봅니다. 부 사유를 섞어 세면 합계가 100%를 넘으므로, 비율 집계는 주 사유로, 상세 분석은 부 사유 목록으로 합니다.</li>
+        <li><strong>재심사 트리거</strong> — 사유 코드별로 재심사 가능 시점과 조건을 매핑합니다(예: <code>LM-DSR-01</code>은 소득·부채 변동 후, <code>RV-DOC-01</code>은 즉시 보완 재제출).</li>
+        <li><strong>감사·민원 대응</strong> — “왜 부결됐나”라는 문의가 오면 결정 이력의 <code>RULE_VERSION</code>과 룰 스냅샷으로 당시 계산을 재현합니다. 결과 코드·주 사유·바인딩 룰·결정 시각이 한 행에 있으면 이 작업이 빨라집니다.</li>
+        <li><strong>룰 변경 검증</strong> — 룰을 바꾸면 사유 코드 분포가 어떻게 달라지는지 비교합니다. 특정 사유만 갑자기 늘면 룰 오류나 데이터 이상을 의심할 수 있습니다.</li>
+      </ul>
+
+      <h2 id="sec8">8. 현업에서 자주 틀리는 것 — 체크리스트</h2>
+      <ul>
+        <li><strong>결과 코드와 사유 코드를 한 컬럼에 넣는다</strong> — “부결_DSR초과” 같은 값을 쓰면 집계·매핑·다국어·문구 변경이 모두 어려워집니다.</li>
+        <li><strong>사유 코드 없이 부결·보류를 저장한다</strong> — 나중에 왜 그랬는지 설명할 수 없습니다. 부결·보류·조건부승인에는 주 사유를 필수로 검증합니다.</li>
+        <li><strong>보류에 해제 조건·기한이 없다</strong> — 보류 건이 영원히 남습니다. 해제 조건, 담당, 기한, 기한 초과 시 자동 처리를 함께 설계합니다.</li>
+        <li><strong>고객 메시지와 내부 코드를 같은 것으로 본다</strong> — 고객에게는 메시지 키와 문구, 내부에는 코드와 룰 버전. 노출 정책(<code>EXPOSABLE_YN</code>)을 코드 마스터에 둡니다.</li>
+        <li><strong>사유 코드를 삭제하거나 재사용한다</strong> — 과거 통계·감사 이력이 깨집니다. 폐기·통합 매핑으로 관리합니다.</li>
+        <li><strong>주 사유를 ‘가장 먼저 걸린 것’으로 고정한다</strong> — 최종 한도를 결정한 바인딩 룰 기준으로 주 사유를 정하고, 나머지는 부 사유로 남기는 편이 설명에 유리합니다.</li>
+        <li><strong>조건부승인 조건을 자유 텍스트로만 남긴다</strong> — 이행 여부를 시스템이 확인할 수 없습니다. 조건 코드·수용 상태·기한을 구조화합니다.</li>
+      </ul>
+
+      <h2 id="faq">9. FAQ</h2>
+      <div class="faq-item"><h3>부결 사유를 고객에게 어디까지 알려 줘야 하나요?</h3><p>고객 안내는 내부 코드가 아니라 고객용 메시지 키와 문구로 합니다. 대체로 한도 산정 결과(DSR·LTV 등으로 한도가 부족하다는 안내)나 보완이 필요한 서류처럼 고객이 다음 행동을 취할 수 있는 내용은 안내하고, 신용평가 점수·내부 등급·룰 ID처럼 기관 내부 기준이나 보안상 민감한 내용은 노출하지 않습니다. 어떤 사유를 노출할지는 코드 마스터의 노출 여부(<code>EXPOSABLE_YN</code>)와 고객 메시지 정책으로 정하고, 법령·약관·내부 규정을 확인합니다.</p></div>
+      <div class="faq-item"><h3>조건부승인과 보류는 무엇이 다른가요?</h3><p>조건부승인은 고객이 조건을 수용하면 승인으로 가는 <strong>조건부 결정</strong>이고, 보류는 시스템이나 심사자가 아직 판단할 수 없어 <strong>결정을 미루는 상태</strong>입니다. 조건부승인에는 고객이 할 수 있는 조건(서류 보완, 한도 축소 수용 등)과 수용 기한이 있고, 보류에는 해제 조건·확인 주체·기한이 있습니다. 고객 행동으로 풀 수 있으면 조건부승인, 시스템 확인·재조회로 풀리면 보류로 나누면 설명이 명확해집니다.</p></div>
+      <div class="faq-item"><h3>한 건에 사유가 여러 개면 통계는 어떻게 내나요?</h3><p>주 사유와 부 사유를 나눠 두고, 비율 집계는 주 사유를 기준으로 합니다. 부 사유 목록은 상세 분석과 검토용으로만 씁니다. 이렇게 해야 사유별 합계가 전체 건수와 맞고, “DSR 한도는 충분했지만 LTV 때문에 부결된 건”과 “DSR 때문에 부결된 건”이 섞이지 않습니다.</p></div>
+
+      <div class="callout">
+        <strong>면책 및 작성 기준</strong> — 이 글의 은행명(가온은행), 결과 코드(APR·CON·REJ·HLD), 사유 코드, 룰 이름, 금액·기간은 모두 설명을 위한 <strong>가상 예시</strong>이며 특정 금융기관의 실제 코드 체계와 관계없습니다. 실제 프로젝트에서는 해당 기관의 코드 표준과 여신규정, 요구사항 정의서를 따르세요. 작성 기준일: 2026년 12월 25일.
+      </div>
+
+      <nav class="pill-links" aria-label="이전·다음 글" style="margin-top:30px">
+        <a class="pill-link" href="04-application-validation.html">← 이전 글 · 신청·접수 입력값 검증</a>
+        <a class="pill-link" href="06-contract-execution-interface.html">다음 글 · 약정·실행 전문과 실행 대사 →</a>
+      </nav>
+
+      <div class="related">
+        <h2>이어서 보면 좋은 글</h2>
+        <div class="related-grid">
+          <a class="related-card" href="04-application-validation.html"><small>가이드 · 업무 프로세스</small><strong>신청·접수 단계의 입력값 검증과 중복 신청 차단 설계</strong></a>
+          <a class="related-card" href="07-post-loan-management.html"><small>가이드 · 업무 프로세스</small><strong>사후관리 — 연체·기한이익상실·재심사 트리거 설계</strong></a>
+        </div>
+      </div>
+    </article>
+
+    <div style="margin: 34px 0 56px">
+      <div class="ebook-banner compact" id="ebook">
+      <div>
+        <span class="badge badge-gold">크몽 전자책 · 출시 예정</span>
+        <h2>더 깊은 설계는 『금융SI 여신 초보 취준생 이 정도는 알고 가자』에서</h2>
+        <p>가상 은행 ‘가온은행’의 개인여신심사 프로젝트를 6장·44쪽으로 따라갑니다. 이 사이트의 글과 시뮬레이터가 다루는 규칙을 <span class="ebook-book">ERD·전문(요청/응답)·테이블 정의서, 테스트 시나리오, 면접 질문</span>까지 확장한 전자책입니다. 크몽 출시를 준비 중이며, 출시되면 이 카드에 공식 링크를 연결합니다.</p>
+      </div>
+      <ul class="ebook-contents">
+        <li><strong>44쪽 · 6장</strong>여신심사 실무 입문 커리큘럼</li>
+        <li><strong>도표 6종</strong>흐름·상태 전이·ERD 한눈에</li>
+        <li><strong>대외 전문 예시</strong>CB·스크래핑·OCR 검증(가상)</li>
+        <li><strong>테스트 21건</strong>단위·통합·엣지 케이스</li>
+        <li><strong>용어사전 55선</strong>현업·면접 필수 용어</li>
+        <li><strong>면접 17선</strong>질문 유형과 답변 프레임</li>
+      </ul>
+    </div>
+    </div>
+  </div>
+</main>
+<footer class="site-footer">
+  <div class="container footer-grid">
+    <div class="footer-brand">
+      <div class="brand-line"><span class="brand-mark" aria-hidden="true">여</span> 여신노트</div>
+      <p>금융 SI 여신심사 취준생·신입을 위한 실무 노트. 여신심사 프로젝트에 처음 투입되는 신입 개발자·분석가·취준생이 신청·심사·검증·실행·테스트의 흐름을 로직과 시뮬레이터로 익히는 실무 사이트입니다.</p>
+      <p class="footer-note">모든 사례·수치는 가상 예시이며 특정 금융기관의 내부 기준이 아닙니다. 계산기 결과는 참고용 시뮬레이션입니다.</p>
+    </div>
+    <div>
+      <h3>시뮬레이터</h3>
+      <ul class="footer-links">
+        <li><a href="../calculators/dsr.html">DSR·한도 산식 시뮬레이터</a></li>
+        <li><a href="../calculators/repayment.html">상환 스케줄 검증기</a></li>
+        <li><a href="../calculators/ltv.html">LTV·방공제 규칙 시뮬레이터</a></li>
+      </ul>
+    </div>
+    <div>
+      <h3>실무 가이드</h3>
+      <ul class="footer-links">
+        <li><a href="../articles/01-dsr-dti-ltv.html">규칙엔진의 DSR·DTI·LTV</a></li>
+        <li><a href="../articles/02-credit-review-flow.html">여신심사 흐름과 상태 코드</a></li>
+        <li><a href="../articles/03-ocr-idp-verification.html">OCR·IDP 3자 대조 설계</a></li>
+        <li><a href="../index.html#roadmap">20편 로드맵</a></li>
+      </ul>
+    </div>
+    <div>
+      <h3>운영·정책</h3>
+      <ul class="footer-links">
+        <li><a href="../about.html">여신노트 소개</a></li>
+        <li><a href="../privacy.html">개인정보처리방침</a></li>
+        <li><a href="../terms.html">이용약관</a></li>
+        <li><a href="../contact.html">문의하기</a></li>
+      </ul>
+    </div>
+  </div>
+  <div class="container footer-bottom">
+    <p>© 2026 여신노트 · 운영: 여신노트 편집팀 (K칼라)</p>
+    <p>문의: <a href="mailto:contact@yeoshinnote.com">contact@yeoshinnote.com</a></p>
+  </div>
+</footer>
+</body>
+</html>

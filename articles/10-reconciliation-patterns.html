@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>배치·실시간 대사(Reconciliation) 패턴과 불일치 알람 | 여신노트</title>
+<meta name="description" content="배치·실시간 대사(Reconciliation)의 대사 키·대사 항목·차이 유형 분류, 대사 결과 테이블, 불일치 알람 임계값과 재처리 에스컬레이션 절차를 가상 사례로 정리합니다.">
+<meta name="author" content="여신노트 편집팀">
+<meta name="robots" content="index, follow">
+<link rel="canonical" href="https://yeoshinnote.com/articles/10-reconciliation-patterns.html">
+<meta property="og:site_name" content="여신노트">
+<meta property="og:locale" content="ko_KR">
+<meta property="og:type" content="article">
+<meta property="og:title" content="배치·실시간 대사(Reconciliation) 패턴과 불일치 알람 | 여신노트">
+<meta property="og:description" content="배치·실시간 대사(Reconciliation)의 대사 키·대사 항목·차이 유형 분류, 대사 결과 테이블, 불일치 알람 임계값과 재처리 에스컬레이션 절차를 가상 사례로 정리합니다.">
+<meta property="og:url" content="https://yeoshinnote.com/articles/10-reconciliation-patterns.html">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="배치·실시간 대사(Reconciliation) 패턴과 불일치 알람 | 여신노트">
+<meta name="twitter:description" content="배치·실시간 대사(Reconciliation)의 대사 키·대사 항목·차이 유형 분류, 대사 결과 테이블, 불일치 알람 임계값과 재처리 에스컬레이션 절차를 가상 사례로 정리합니다.">
+<meta name="theme-color" content="#142642">
+<link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
+<link rel="stylesheet" href="../assets/style.css">
+<script type="application/ld+json">
+[
+ {
+  "@context": "https://schema.org",
+  "@type": "Article",
+  "headline": "배치·실시간 대사(Reconciliation) 패턴과 불일치 알람",
+  "description": "배치·실시간 대사(Reconciliation)의 대사 키·대사 항목·차이 유형 분류, 대사 결과 테이블, 불일치 알람 임계값과 재처리 에스컬레이션 절차를 가상 사례로 정리합니다.",
+  "datePublished": "2026-12-25",
+  "dateModified": "2026-12-25",
+  "inLanguage": "ko-KR",
+  "mainEntityOfPage": "https://yeoshinnote.com/articles/10-reconciliation-patterns.html",
+  "author": {
+   "@type": "Organization",
+   "name": "여신노트 편집팀 (K칼라)",
+   "url": "https://yeoshinnote.com/"
+  },
+  "publisher": {
+   "@type": "Organization",
+   "name": "여신노트",
+   "url": "https://yeoshinnote.com/"
+  },
+  "articleSection": "데이터·검증·OCR/마이데이터"
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+   {
+    "@type": "Question",
+    "name": "대사 결과가 항상 0건이면 대사를 안 해도 되는 건가요?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "0건이 계속되는 것 자체가 정상일 수도 있지만, 대사가 실제로 돌았는지(실행 이력·대상 건수)를 확인해야 합니다. 대상 건수가 갑자기 0이 되거나 대사 실행이 지연되면 “차이 없음”이 아니라 “대사 안 됨”일 수 있습니다. 대사 실행 이력과 모니터링을 함께 보세요."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "준실시간 대사와 일 배치 대사 중 하나만 있어도 되나요?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "일 배치만 있으면 차이를 하루 늦게 알게 되고, 준실시간만 있으면 하루 전체의 완전성(누락·중복·총합)을 증명하지 못합니다. 보통 준실시간은 미확정 건을 빠르게 확정하고, 일 배치는 전일 전체를 총합까지 검증하는 역할로 나눕니다."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "불일치 알람은 어느 수준에서 보내야 하나요?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "차이 유형과 금액·건수로 등급을 정합니다. 중복 거래나 큰 금액 차이는 즉시(P1), 일반 차이는 당일(P2), 소액·소수는 일일 리포트(P3)처럼 나누고, 같은 차이에 대한 반복 알람은 억제합니다. 기준은 운영 부담과 손실 위험을 보고 조정하되, 임계값은 설정 데이터로 두어 바꾸기 쉽게 합니다."
+    }
+   }
+  ]
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+   {
+    "@type": "ListItem",
+    "position": 1,
+    "name": "홈",
+    "item": null
+   },
+   {
+    "@type": "ListItem",
+    "position": 2,
+    "name": "실무 가이드",
+    "item": "https://yeoshinnote.com/index.html#roadmap"
+   },
+   {
+    "@type": "ListItem",
+    "position": 3,
+    "name": "데이터·검증·OCR/마이데이터",
+    "item": "https://yeoshinnote.com/index.html#roadmap"
+   },
+   {
+    "@type": "ListItem",
+    "position": 4,
+    "name": "배치·실시간 대사(Reconciliation) 패턴과 불일치 알람",
+    "item": "https://yeoshinnote.com/articles/10-reconciliation-patterns.html"
+   }
+  ]
+ }
+]
+</script>
+</head>
+<body>
+<a class="skip-link" href="#main">본문 바로가기</a>
+<header class="site-header">
+  <div class="topbar">
+    <div class="container topbar-inner">
+      <span><strong>여신노트</strong> · 금융 SI 여신심사 취준생·신입을 위한 실무 노트</span>
+      <a href="mailto:contact@yeoshinnote.com">contact@yeoshinnote.com</a>
+    </div>
+  </div>
+  <div class="container header-inner">
+    <a class="brand" href="../index.html" aria-label="여신노트 홈">
+      <span class="brand-mark" aria-hidden="true">여</span>
+      <span class="brand-text"><strong>여신노트</strong><small>금융 SI 여신심사 실무 노트</small></span>
+    </a>
+    <input type="checkbox" id="nav-toggle" class="nav-toggle" aria-label="메뉴 열기">
+    <label for="nav-toggle" class="nav-burger" aria-hidden="true"><span></span><span></span><span></span></label>
+    <nav class="site-nav" aria-label="주요 메뉴">
+        <a href="../index.html#calculators">시뮬레이터</a>
+        <a href="../index.html#roadmap" aria-current="page">실무 가이드</a>
+        <a href="../index.html#ebook">전자책</a>
+        <a href="../about.html">소개</a>
+        <a href="../contact.html">문의</a>
+        <a class="nav-cta" href="../calculators/dsr.html">DSR 시뮬레이터</a>
+    </nav>
+  </div>
+</header>
+<main id="main">
+  <section class="page-hero">
+    <div class="container">
+      <nav class="breadcrumb" aria-label="현재 위치"><ol><li><a href="../index.html">홈</a></li><li><a href="../index.html#roadmap">실무 가이드</a></li><li><a href="../index.html#roadmap">데이터·검증·OCR/마이데이터</a></li><li aria-current="page">배치·실시간 대사와 알람</li></ol></nav>
+      <span class="eyebrow">CATEGORY B · 데이터·검증·OCR/마이데이터</span>
+      <h1>배치·실시간 대사(Reconciliation) 패턴과 불일치 알람</h1>
+      <p class="lead">외부 기관·원장·내부 테이블의 숫자가 어긋나는 순간은 반드시 옵니다. 무엇을 어떤 키로 맞추고, 차이를 어떻게 분류하며, 어느 규모부터 누구에게 알람을 보낼지 — 대사 패턴과 불일치 대응을 정리합니다.</p>
+      <div class="meta-row"><span>발행 2026-12-25</span><span>·</span><span>약 14분</span><span>·</span><span>여신노트 편집팀 (K칼라)</span></div>
+    </div>
+  </section>
+
+  <div class="container">
+    <article class="article-body">
+      <nav class="toc" aria-label="목차">
+        <strong>목차</strong>
+        <ol>
+          <li><a href="#sec1">숫자가 어긋나는 순간은 반드시 온다</a></li>
+          <li><a href="#sec2">대사의 기본 구조 — 출처·대사 키·대사 항목</a></li>
+          <li><a href="#sec3">배치 대사와 실시간(준실시간) 대사</a></li>
+          <li><a href="#sec4">대사 결과 데이터 모델</a></li>
+          <li><a href="#sec5">차이 유형 분류와 매칭 로직</a></li>
+          <li><a href="#sec6">불일치 알람 — 임계값·등급·노이즈 억제</a></li>
+          <li><a href="#sec7">재처리·에스컬레이션 절차와 의사코드</a></li>
+          <li><a href="#sec8">현업에서 자주 틀리는 것 — 체크리스트</a></li>
+          <li><a href="#sec9">대사 운영 지표 — 매일 무엇을 보는가</a></li>
+          <li><a href="#faq">FAQ</a></li>
+        </ol>
+      </nav>
+
+      <p>외부 CB 조회 결과와 내부 테이블의 값, 원장 거래와 실행 이력, 마이데이터 수집 건수와 정규화 건수. 서로 다른 시스템이 같은 사실을 각자 기록하는 순간, 그 숫자는 언젠가 어긋납니다. 대사(reconciliation)는 <strong>“어긋남을 발견하고, 분류하고, 해소했음을 증명하는”</strong> 업무입니다. 여신 시스템에서는 선택이 아니라 필수 통제입니다.</p>
+      <p>이 글은 가상 은행 <strong>가온은행</strong>의 여신 시스템을 예로 들어, <strong>대사 키와 대사 항목</strong>을 어떻게 정하고, <strong>배치 대사와 준실시간 대사</strong>를 어떻게 나누며, <strong>차이 유형·알람 임계값·재처리 절차</strong>를 어떻게 설계하는지 정리합니다. 표·수치·코드는 모두 설명을 위한 가상 예시입니다.</p>
+
+      <div class="callout callout-green">
+        <strong>이 글에서 배우는 것</strong>
+        <ul>
+          <li>두 출처를 “무엇을 키로, 무엇을 항목으로” 맞추는지 정하는 방법</li>
+          <li>배치 대사와 준실시간 대사의 역할 분담과 설계 차이</li>
+          <li>대사 실행(<code>RECON_RUN</code>)과 차이 결과(<code>RECON_RESULT</code>)를 남기는 데이터 모델</li>
+          <li>정확 일치·속성 차이·한쪽만 존재 등 차이 유형 분류와 매칭 로직</li>
+          <li>알람 임계값·등급·중복 알람 억제와 재처리 에스컬레이션 절차</li>
+        </ul>
+      </div>
+
+      <h2 id="sec1">1. 숫자가 어긋나는 순간은 반드시 온다</h2>
+      <p>대사가 필요한 대표 지점은 네 곳입니다. ① <strong>대외 조회</strong>(CB·마이데이터 응답 vs 내부 저장), ② <strong>실행</strong>(실행 요청·응답 vs 원장 거래), ③ <strong>상환·연체</strong>(입금 내역 vs 상환 스케줄 충당), ④ <strong>회계</strong>(전표 분개 vs 실행 금액). 이 글은 이 중에서 ①·②에 공통으로 쓰는 패턴을 다룹니다.</p>
+      <div class="callout">
+        <strong>대사는 ‘맞다/틀리다’가 아니라 ‘왜 다른가’</strong> — “불일치 12건”이라는 결과만으로는 아무것도 할 수 없습니다. 대사 설계의 목표는 차이를 <strong>키·항목·유형</strong>으로 쪼개 “금액이 다르다”, “한쪽에만 있다”, “상태가 다르다”처럼 <strong>조치가 보이는 차이</strong>로 바꾸는 것입니다.
+      </div>
+
+      <h2 id="sec2">2. 대사의 기본 구조 — 출처·대사 키·대사 항목</h2>
+      <div class="table-wrap">
+        <table class="data" style="min-width:920px">
+          <thead><tr><th>구성 요소</th><th>설명</th><th>예시(가상)</th><th>잘못 잡으면</th></tr></thead>
+          <tbody>
+            <tr><td>출처(Source)</td><td>비교할 두 데이터 집합</td><td>A: 내부 실행 테이블 / B: 원장 거래 내역</td><td>기준 집합이 모호하면 “어느 쪽이 틀렸나”를 못 정한다</td></tr>
+            <tr><td>대사 키(Key)</td><td>두 출처를 연결하는 식별자</td><td><code>executionId</code>, <code>bankTxnId</code></td><td>키가 없거나 중복되면 짝짓기 자체가 불가능</td></tr>
+            <tr><td>대사 항목(Measure)</td><td>같아야 하는 값·상태</td><td>금액, 상태, 건수, 차대 합계</td><td>항목을 안 정하면 ‘금액만 맞으면 끝’으로 흐른다</td></tr>
+            <tr><td>대사 범위(Window)</td><td>어느 기간·상태를 대상으로</td><td>전일(<code>T-1</code>) 실행 건, 미확정(<code>UNKNOWN</code>) 건</td><td>범위가 넓으면 느리고, 좁으면 누락된다</td></tr>
+            <tr><td>허용 오차(Tolerance)</td><td>일치로 볼 수 있는 오차</td><td>금액 0원(정확 일치) 원칙</td><td>오차를 두면 차이가 묻힌다(금액은 보통 0)</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>대사 키는 <strong>유일하고 두 출처 모두에 존재하는 것</strong>이어야 합니다. 실행 대사라면 <code>executionId</code>가 자연스럽지만, 원장이 내부 키를 모르는 경우에는 원장 거래 번호를 응답에서 받아 저장해 두고 대사 키로 씁니다. “요청 시각+금액”처럼 유사 키를 쓰면 같은 금액의 다른 거래가 섞여 오탐이 납니다.</p>
+
+      <h2 id="sec3">3. 배치 대사와 실시간(준실시간) 대사</h2>
+      <div class="table-wrap">
+        <table class="data" style="min-width:940px">
+          <thead><tr><th>구분</th><th>준실시간 대사</th><th>일 배치 대사</th></tr></thead>
+          <tbody>
+            <tr><td>실행 주기</td><td>수 분 단위(예: 5분) 또는 이벤트 직후</td><td>마감 후 1일 1회(전일 <code>T-1</code>)</td></tr>
+            <tr><td>대상</td><td>미확정·미반영 건 중심(<code>EXEC_UNKNOWN</code> 등)</td><td>전일 전체 건(건수·금액 총합 포함)</td></tr>
+            <tr><td>목적</td><td>빠른 확정·자동 해소</td><td>완전성 검증·차이 목록 확정</td></tr>
+            <tr><td>처리</td><td>상태 조회 후 확정, 재처리</td><td>차이 분류·알람·리포트 생성</td></tr>
+            <tr><td>실패 시</td><td>다음 주기에 재시도, 반복 실패 시 알람</td><td>배치 실패 알람 + 재실행(멱등)</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>둘은 대체 관계가 아니라 <strong>역할 분담</strong>입니다. 준실시간 대사는 “지금 돈이 어디까지 갔나”를 빠르게 확정하고, 일 배치 대사는 “어제 하루의 숫자가 완전하게 맞나”를 증명합니다. 일 배치가 끝나면 <strong>총합 검증(건수·금액 합계)</strong>을 함께 남겨야 합니다. 건별 차이가 0이어도 총합이 다르면 누락·중복이 있다는 뜻입니다.</p>
+
+      <h2 id="sec4">4. 대사 결과 데이터 모델</h2>
+      <div class="table-wrap">
+        <table class="data" style="min-width:940px">
+          <thead><tr><th>테이블</th><th>역할</th><th>핵심 컬럼(가상)</th><th>비고</th></tr></thead>
+          <tbody>
+            <tr><td><code>RECON_RUN</code></td><td>대사 실행 이력</td><td>RUN_ID(PK), RECON_TYPE, WINDOW_FROM, WINDOW_TO, STARTED_AT, FINISHED_AT, STATUS, SOURCE_A_COUNT, SOURCE_B_COUNT, DIFF_COUNT</td><td>멱등 키 = <code>RECON_TYPE + WINDOW</code></td></tr>
+            <tr><td><code>RECON_RESULT</code></td><td>차이 1건</td><td>RESULT_ID(PK), RUN_ID(FK), RECON_KEY, DIFF_TYPE, FIELD_NAME, VALUE_A, VALUE_B, STATUS(OPEN/ASSIGNED/RESOLVED), ASSIGNEE</td><td>차이 유형·조치 상태 관리</td></tr>
+            <tr><td><code>RECON_RESOLUTION</code></td><td>해소 이력</td><td>RESULT_ID(FK), ACTION_CODE, RESOLVED_BY, RESOLVED_AT, NOTE</td><td>Append-only</td></tr>
+            <tr><td><code>RECON_ALARM</code></td><td>알람 발송 이력</td><td>ALARM_ID, RUN_ID, GRADE, RULE_ID, SENT_AT, CHANNEL</td><td>중복 알람 억제 키 포함</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>같은 기간으로 대사를 두 번 돌려도 <code>RECON_RUN</code>이 중복 생성되지 않도록 <strong><code>RECON_TYPE + WINDOW</code> 유니크</strong>를 둡니다. 재실행은 새 <code>RUN_ID</code>가 아니라 같은 RUN을 재실행하고 결과를 다시 계산하되, 이전 결과와의 차이를 남기는 방식이 추적에 유리합니다.</p>
+
+      <h2 id="sec5">5. 차이 유형 분류와 매칭 로직</h2>
+      <div class="table-wrap">
+        <table class="data" style="min-width:940px">
+          <thead><tr><th>차이 유형(DIFF_TYPE)</th><th>정의</th><th>예시(가상)</th><th>자동 조치</th></tr></thead>
+          <tbody>
+            <tr><td><code>ONLY_IN_A</code></td><td>A에만 있고 B에 없음</td><td>내부 실행 완료·원장 거래 없음</td><td>상태 조회 재확인 → 담당자 확인</td></tr>
+            <tr><td><code>ONLY_IN_B</code></td><td>B에만 있고 A에 없음</td><td>원장에는 거래가 있는데 내부 실행 없음</td><td>응답 대조 후 내부 실행 확정(가능 시)</td></tr>
+            <tr><td><code>VALUE_MISMATCH</code></td><td>짝은 맞는데 값이 다름</td><td>금액 4,800만 vs 4,790만</td><td>자동 조치 불가 → 담당자 확인</td></tr>
+            <tr><td><code>STATUS_MISMATCH</code></td><td>상태가 다름</td><td>내부 ‘완료’ vs 원장 ‘처리중’</td><td>재조회·대기 후 재대사</td></tr>
+            <tr><td><code>DUPLICATE_IN_B</code></td><td>한쪽에 같은 키가 2건 이상</td><td>같은 실행에 원장 거래 2건</td><td>즉시 상위 알람 → 취소·환수 절차</td></tr>
+            <tr><td><code>SUM_MISMATCH</code></td><td>건별 일치인데 총합 불일치</td><td>건수 합계 ≠ 원장 건수</td><td>대사 범위·누락 점검</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <pre class="pre-block"><span class="cm"># 대사 매칭 (개념 의사코드)</span>
+<span class="kw">FUNCTION</span> <span class="fn">reconcile</span>(setA, setB, keyFn, measures):
+    mapA ← groupBy(setA, keyFn)      <span class="cm"># 중복 키는 DUP 표시</span>
+    mapB ← groupBy(setB, keyFn)
+    keys ← union(mapA.keys, mapB.keys)
+
+    <span class="kw">FOR</span> k <span class="kw">IN</span> sorted(keys):
+        a ← mapA.get(k); b ← mapB.get(k)
+        <span class="kw">IF</span> a is null: emit(k, "ONLY_IN_B", b)
+        <span class="kw">ELSE IF</span> b is null: emit(k, "ONLY_IN_A", a)
+        <span class="kw">ELSE IF</span> count(a) &gt; 1 <span class="kw">OR</span> count(b) &gt; 1: emit(k, "DUPLICATE", a, b)
+        <span class="kw">ELSE</span>:
+            <span class="kw">FOR</span> m <span class="kw">IN</span> measures:
+                <span class="kw">IF</span> a[m] ≠ b[m]: emit(k, "VALUE_MISMATCH", m, a[m], b[m])
+    <span class="kw">IF</span> sum(setA, measures) ≠ sum(setB, measures): emit("SUM", "SUM_MISMATCH")
+
+<span class="cm"># 멱등: RECON_TYPE + WINDOW 유니크, 재실행 시 결과 재계산·이력 보존</span></pre>
+
+      <h2 id="sec6">6. 불일치 알람 — 임계값·등급·노이즈 억제</h2>
+      <p>알람은 “차이가 나면 다 보내는” 것이 아니라 <strong>등급과 수신자</strong>를 정합니다. 차이 한 건이 곧 장애는 아니지만, 무시하면 자산 손실로 이어질 수 있기 때문입니다.</p>
+      <div class="table-wrap">
+        <table class="data" style="min-width:940px">
+          <thead><tr><th>등급(가상)</th><th>조건 예시</th><th>수신</th><th>대응</th></tr></thead>
+          <tbody>
+            <tr><td>P1 (즉시)</td><td>중복 거래(<code>DUPLICATE_IN_B</code>) 또는 차이 금액 합계 ≥ 1억 원</td><td>운영·담당자·관리자</td><td>즉시 확인, 거래 취소·보정 절차</td></tr>
+            <tr><td>P2 (당일)</td><td>차이 건수 ≥ 5건 또는 <code>ONLY_IN_A</code> 존재</td><td>운영 담당자</td><td>당일 내 확인·해소</td></tr>
+            <tr><td>P3 (일일 리포트)</td><td>건수 1~4건, 소액</td><td>일일 리포트</td><td>정기 검토</td></tr>
+            <tr><td>정보</td><td>대사 미실행·지연</td><td>모니터링</td><td>스케줄 확인</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <ul>
+        <li><strong>중복 알람 억제</strong> — 같은 차이 키(<code>RECON_TYPE + RECON_KEY + DIFF_TYPE</code>)가 열려 있는 동안은 새 알람을 보내지 않습니다. 해소·등급 상승 시에만 다시 알립니다.</li>
+        <li><strong>알람 → 조치 연결</strong> — 알람 메시지에 차이 건 링크(결과 ID·대사 키·차이 금액)를 붙여, 받은 사람이 바로 결과를 열 수 있어야 합니다.</li>
+        <li><strong>야간·반복 알람</strong> — 같은 알람이 반복되면 수신자 피로로 무시됩니다. “상태 변경이 있을 때만”, “등급별 채널(즉시:P1 전화·메신저 / 일일:리포트)”로 나눕니다.</li>
+      </ul>
+
+      <h2 id="sec7">7. 재처리·에스컬레이션 절차와 의사코드</h2>
+      <ol class="step-list">
+        <li><strong>차이 발견(RECON_RESULT 생성, OPEN)</strong>대사 실행이 차이를 기록하고 유형·금액·키를 남깁니다.</li>
+        <li><strong>자동 해소 시도</strong>유형별 자동 조치가 정의된 경우(예: <code>ONLY_IN_B</code> → 상태 조회·응답 대조), 안전 조건을 확인한 뒤 실행합니다. 자동 조치는 <strong>멱등</strong>이어야 합니다.</li>
+        <li><strong>담당자 할당(ASSIGNED)</strong>자동 조치가 불가능하거나 실패하면 담당자·기한을 지정합니다.</li>
+        <li><strong>보정 및 해소(RESOLVED)</strong>조치 내용·담당자·시각을 남기고, <strong>대사 재실행으로 차이가 사라졌는지 확인</strong>합니다.</li>
+        <li><strong>에스컬레이션</strong>기한 내 해소되지 않거나 등급 상승 조건에 닿으면 상위 담당자·관리자에게 알립니다.</li>
+      </ol>
+      <div class="callout callout-warn">
+        <strong>‘해소’를 사람이 누르는 것으로 끝내지 말 것</strong> — 담당자가 <code>RESOLVED</code>로 바꿨는데 다음 대사에서 같은 차이가 다시 나타나는 일이 흔합니다. 해소 처리는 <strong>보정 후 재대사에서 해당 키가 일치로 바뀌는 것</strong>까지를 확인해야 완결됩니다. 재대사 없이 닫힌 건은 ‘미확인 해소’로 따로 표시해 점검합니다.
+      </div>
+
+      <h2 id="sec8">8. 현업에서 자주 틀리는 것 — 체크리스트</h2>
+      <ul>
+        <li><strong>대사 키가 유일하지 않다</strong> — 유사 키(시각·금액)를 쓰면 오탐이 납니다. 두 출처에 모두 있는 유일 키를 정합니다.</li>
+        <li><strong>총합 검증이 없다</strong> — 건별 일치만 보면 누락·중복을 못 잡습니다. 건수·금액 합계를 함께 봅니다.</li>
+        <li><strong>대사가 멱등하지 않다</strong> — 같은 기간 재실행 시 RUN·차이 결과가 중복됩니다. 유니크와 재실행 규칙을 둡니다.</li>
+        <li><strong>차이에 유형·조치 상태가 없다</strong> — “불일치 N건”만 쌓이면 누구도 처리하지 않습니다. <code>DIFF_TYPE</code>·<code>STATUS</code>·담당자를 둡니다.</li>
+        <li><strong>알람 임계값·등급이 없다</strong> — 모든 차이를 즉시 알리면 피로가 쌓여 무시됩니다. 등급·수신·억제 규칙을 정합니다.</li>
+        <li><strong>해소를 수동 버튼으로만 끝낸다</strong> — 재대사로 해소 확인을 해야 합니다.</li>
+        <li><strong>대사 미실행·지연을 모니터링하지 않는다</strong> — 대사가 안 도는 것이 가장 큰 차이입니다. 스케줄 지연 알람을 둡니다.</li>
+      </ul>
+
+      <h2 id="sec9">9. 대사 운영 지표 — 매일 무엇을 보는가</h2>
+      <p>대사는 돌리는 것으로 끝나지 않습니다. 매일 아침 운영자가 보는 지표를 정해 두면 “어제와 달리 이상한가”를 빠르게 발견할 수 있습니다.</p>
+      <div class="table-wrap">
+        <table class="data" style="min-width:900px">
+          <thead><tr><th>지표</th><th>정의</th><th>이상 신호 예시(가상)</th><th>확인할 것</th></tr></thead>
+          <tbody>
+            <tr><td>대사 대상 건수</td><td>대사 범위 안의 A·B 건수</td><td>전일 대비 30% 이상 감소</td><td>원천 데이터 누락·대사 범위 오류</td></tr>
+            <tr><td>차이 건수·비율</td><td>차이 건 ÷ 대상 건</td><td>평소 0.1% → 2% 급증</td><td>외부 기관 장애·배포 직후 오류</td></tr>
+            <tr><td>미해소 차이</td><td><code>STATUS ≠ RESOLVED</code> 건수</td><td>3일 이상 줄지 않음</td><td>담당자 미지정·조치 지연</td></tr>
+            <tr><td>차이 금액 합계</td><td>차이 건의 금액 절대값 합</td><td>임계값 초과</td><td>등급 상향·즉시 알람 대상</td></tr>
+            <tr><td>대사 실행 지연</td><td>예정 시각 대비 완료 시각</td><td>지연 10분 초과</td><td>스케줄·자원 상태</td></tr>
+            <tr><td>재대사 해소율</td><td>보정 후 재대사에서 일치로 바뀐 비율</td><td>낮음</td><td>보정 누락·해소 처리 오류</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>지표는 <strong>“절대값”보다 “평소 대비 변화”</strong>로 봅니다. 차이 3건이 평소에도 3건이면 이상이 아니지만, 평소 0건이던 대사에서 3건이 나오면 원인을 봐야 합니다. 그래서 지표의 기준선(최근 4주 평균)을 함께 저장하고, 임계값을 넘으면 알람으로 연결합니다.</p>
+      <div class="callout">
+        <strong>대사 리포트의 세 줄</strong> — 운영자가 아침에 보는 요약은 “① 대상 N건 중 차이 M건(비율 x%), ② 미해소 K건(최장 일수), ③ 차이 금액 합계 Y원”이면 충분합니다. 이 세 줄이 기준선을 벗어났을 때만 상세 목록으로 들어가게 하면, 알람 피로 없이 이상 징후를 잡을 수 있습니다.
+      </div>
+
+      <h2 id="faq">10. FAQ</h2>
+      <div class="faq-item"><h3>대사 결과가 항상 0건이면 대사를 안 해도 되는 건가요?</h3><p>0건이 계속되는 것 자체가 정상일 수도 있지만, 대사가 실제로 돌았는지(실행 이력·대상 건수)를 확인해야 합니다. 대상 건수가 갑자기 0이 되거나 대사 실행이 지연되면 “차이 없음”이 아니라 “대사 안 됨”일 수 있습니다. 대사 실행 이력과 모니터링을 함께 보세요.</p></div>
+      <div class="faq-item"><h3>준실시간 대사와 일 배치 대사 중 하나만 있어도 되나요?</h3><p>일 배치만 있으면 차이를 하루 늦게 알게 되고, 준실시간만 있으면 하루 전체의 완전성(누락·중복·총합)을 증명하지 못합니다. 보통 준실시간은 미확정 건을 빠르게 확정하고, 일 배치는 전일 전체를 총합까지 검증하는 역할로 나눕니다.</p></div>
+      <div class="faq-item"><h3>불일치 알람은 어느 수준에서 보내야 하나요?</h3><p>차이 유형과 금액·건수로 등급을 정합니다. 중복 거래나 큰 금액 차이는 즉시(P1), 일반 차이는 당일(P2), 소액·소수는 일일 리포트(P3)처럼 나누고, 같은 차이에 대한 반복 알람은 억제합니다. 기준은 운영 부담과 손실 위험을 보고 조정하되, 임계값은 설정 데이터로 두어 바꾸기 쉽게 합니다.</p></div>
+
+      <div class="callout">
+        <strong>면책 및 작성 기준</strong> — 이 글의 은행명(가온은행), 테이블·코드·차이 유형·임계값·금액은 모두 설명을 위한 <strong>가상 예시</strong>이며 특정 금융기관의 실제 기준과 관계없습니다. 실제 구현에서는 해당 기관의 인터페이스 정의서·운영 정책을 따르세요. 작성 기준일: 2026년 12월 25일.
+      </div>
+
+      <nav class="pill-links" aria-label="이전·다음 글" style="margin-top:30px">
+        <a class="pill-link" href="09-mydata-consent-model.html">← 이전 글 · 마이데이터 데이터 모델·동의 이력</a>
+        <a class="pill-link" href="11-unstructured-doc-mapping.html">다음 글 · 비정형 서류 필드 매핑·실패 케이스 →</a>
+      </nav>
+
+      <div class="related">
+        <h2>이어서 보면 좋은 글</h2>
+        <div class="related-grid">
+          <a class="related-card" href="09-mydata-consent-model.html"><small>가이드 · 데이터·검증</small><strong>마이데이터 연동 데이터 모델과 동의 이력 관리</strong></a>
+          <a class="related-card" href="06-contract-execution-interface.html"><small>가이드 · 업무 프로세스</small><strong>약정·실행 단계의 대외 전문(요청/응답)과 실행 대사</strong></a>
+        </div>
+      </div>
+    </article>
+
+    <div style="margin: 34px 0 56px">
+      <div class="ebook-banner compact" id="ebook">
+      <div>
+        <span class="badge badge-gold">크몽 전자책 · 출시 예정</span>
+        <h2>더 깊은 설계는 『금융SI 여신 초보 취준생 이 정도는 알고 가자』에서</h2>
+        <p>가상 은행 ‘가온은행’의 개인여신심사 프로젝트를 6장·44쪽으로 따라갑니다. 이 사이트의 글과 시뮬레이터가 다루는 규칙을 <span class="ebook-book">ERD·전문(요청/응답)·테이블 정의서, 테스트 시나리오, 면접 질문</span>까지 확장한 전자책입니다. 크몽 출시를 준비 중이며, 출시되면 이 카드에 공식 링크를 연결합니다.</p>
+      </div>
+      <ul class="ebook-contents">
+        <li><strong>44쪽 · 6장</strong>여신심사 실무 입문 커리큘럼</li>
+        <li><strong>도표 6종</strong>흐름·상태 전이·ERD 한눈에</li>
+        <li><strong>대외 전문 예시</strong>CB·스크래핑·OCR 검증(가상)</li>
+        <li><strong>테스트 21건</strong>단위·통합·엣지 케이스</li>
+        <li><strong>용어사전 55선</strong>현업·면접 필수 용어</li>
+        <li><strong>면접 17선</strong>질문 유형과 답변 프레임</li>
+      </ul>
+    </div>
+    </div>
+  </div>
+</main>
+<footer class="site-footer">
+  <div class="container footer-grid">
+    <div class="footer-brand">
+      <div class="brand-line"><span class="brand-mark" aria-hidden="true">여</span> 여신노트</div>
+      <p>금융 SI 여신심사 취준생·신입을 위한 실무 노트. 여신심사 프로젝트에 처음 투입되는 신입 개발자·분석가·취준생이 신청·심사·검증·실행·테스트의 흐름을 로직과 시뮬레이터로 익히는 실무 사이트입니다.</p>
+      <p class="footer-note">모든 사례·수치는 가상 예시이며 특정 금융기관의 내부 기준이 아닙니다. 계산기 결과는 참고용 시뮬레이션입니다.</p>
+    </div>
+    <div>
+      <h3>시뮬레이터</h3>
+      <ul class="footer-links">
+        <li><a href="../calculators/dsr.html">DSR·한도 산식 시뮬레이터</a></li>
+        <li><a href="../calculators/repayment.html">상환 스케줄 검증기</a></li>
+        <li><a href="../calculators/ltv.html">LTV·방공제 규칙 시뮬레이터</a></li>
+      </ul>
+    </div>
+    <div>
+      <h3>실무 가이드</h3>
+      <ul class="footer-links">
+        <li><a href="../articles/01-dsr-dti-ltv.html">규칙엔진의 DSR·DTI·LTV</a></li>
+        <li><a href="../articles/02-credit-review-flow.html">여신심사 흐름과 상태 코드</a></li>
+        <li><a href="../articles/03-ocr-idp-verification.html">OCR·IDP 3자 대조 설계</a></li>
+        <li><a href="../index.html#roadmap">20편 로드맵</a></li>
+      </ul>
+    </div>
+    <div>
+      <h3>운영·정책</h3>
+      <ul class="footer-links">
+        <li><a href="../about.html">여신노트 소개</a></li>
+        <li><a href="../privacy.html">개인정보처리방침</a></li>
+        <li><a href="../terms.html">이용약관</a></li>
+        <li><a href="../contact.html">문의하기</a></li>
+      </ul>
+    </div>
+  </div>
+  <div class="container footer-bottom">
+    <p>© 2026 여신노트 · 운영: 여신노트 편집팀 (K칼라)</p>
+    <p>문의: <a href="mailto:contact@yeoshinnote.com">contact@yeoshinnote.com</a></p>
+  </div>
+</footer>
+</body>
+</html>

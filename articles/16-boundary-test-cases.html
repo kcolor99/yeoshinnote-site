@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>여신 로직 경계값 테스트 케이스 설계 — 0원·최대한도·음수·반올림 경계 | 여신노트</title>
+<meta name="description" content="여신 로직의 경계값 테스트 케이스 설계 — 연소득 0원, 허용 상환액 0원, 최대한도, 음수·null, 반올림 경계와 동치분할·결정 테이블로 케이스를 도출하는 방법을 정리합니다.">
+<meta name="author" content="여신노트 편집팀">
+<meta name="robots" content="index, follow">
+<link rel="canonical" href="https://yeoshinnote.com/articles/16-boundary-test-cases.html">
+<meta property="og:site_name" content="여신노트">
+<meta property="og:locale" content="ko_KR">
+<meta property="og:type" content="article">
+<meta property="og:title" content="여신 로직 경계값 테스트 케이스 설계 — 0원·최대한도·음수·반올림 경계 | 여신노트">
+<meta property="og:description" content="여신 로직의 경계값 테스트 케이스 설계 — 연소득 0원, 허용 상환액 0원, 최대한도, 음수·null, 반올림 경계와 동치분할·결정 테이블로 케이스를 도출하는 방법을 정리합니다.">
+<meta property="og:url" content="https://yeoshinnote.com/articles/16-boundary-test-cases.html">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="여신 로직 경계값 테스트 케이스 설계 — 0원·최대한도·음수·반올림 경계 | 여신노트">
+<meta name="twitter:description" content="여신 로직의 경계값 테스트 케이스 설계 — 연소득 0원, 허용 상환액 0원, 최대한도, 음수·null, 반올림 경계와 동치분할·결정 테이블로 케이스를 도출하는 방법을 정리합니다.">
+<meta name="theme-color" content="#142642">
+<link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
+<link rel="stylesheet" href="../assets/style.css">
+<script type="application/ld+json">
+[
+ {
+  "@context": "https://schema.org",
+  "@type": "Article",
+  "headline": "여신 로직 경계값 테스트 케이스 설계 — 0원·최대한도·음수·반올림 경계",
+  "description": "여신 로직의 경계값 테스트 케이스 설계 — 연소득 0원, 허용 상환액 0원, 최대한도, 음수·null, 반올림 경계와 동치분할·결정 테이블로 케이스를 도출하는 방법을 정리합니다.",
+  "datePublished": "2026-12-25",
+  "dateModified": "2026-12-25",
+  "inLanguage": "ko-KR",
+  "mainEntityOfPage": "https://yeoshinnote.com/articles/16-boundary-test-cases.html",
+  "author": {
+   "@type": "Organization",
+   "name": "여신노트 편집팀 (K칼라)",
+   "url": "https://yeoshinnote.com/"
+  },
+  "publisher": {
+   "@type": "Organization",
+   "name": "여신노트",
+   "url": "https://yeoshinnote.com/"
+  },
+  "articleSection": "개발·테스트·취업/면접 실전"
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+   {
+    "@type": "Question",
+    "name": "경계값 테스트 케이스는 몇 개나 만들어야 하나요?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "개수보다 경계 유형을 빠짐없이 덮는 것이 중요합니다. 결정 테이블의 각 행, 각 분할의 경계 ±1, 0·음수·null·반올림·날짜 경계를 목록으로 만들고, “이 영역의 이 경계는 테스트됐는가”를 체크리스트로 관리합니다. 무작정 늘리기보다 중요한 경계를 빠짐없이 잡는 것이 낫습니다."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "부동소수점 오차는 어떻게 테스트하나요?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "경계가 되는 입력(예: 잔액 × 월이율이 209999.99999997이 되는 값)을 고정 케이스로 넣고, 구현이 엡실론 보정 또는 정밀 연산으로 기대값(209,999)을 내는지 확인합니다. 같은 로직을 Python Decimal 같은 정밀 연산으로 따로 계산해 차이를 비교하는 것도 좋습니다."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "경계값 테스트와 속성 기반 테스트는 무엇이 다른가요?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "경계값 테스트는 특정 지점의 기대값을 확인하는 것이고, 속성 기반 테스트는 입력 범위 전체에 대해 “단조성·역산 일관성·합계 보존” 같은 성질이 성립하는지 확인합니다. 지점(경계값)과 범위(불변식)를 함께 덮으면 빈틈이 줄어듭니다."
+    }
+   }
+  ]
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+   {
+    "@type": "ListItem",
+    "position": 1,
+    "name": "홈",
+    "item": null
+   },
+   {
+    "@type": "ListItem",
+    "position": 2,
+    "name": "실무 가이드",
+    "item": "https://yeoshinnote.com/index.html#roadmap"
+   },
+   {
+    "@type": "ListItem",
+    "position": 3,
+    "name": "개발·테스트·취업/면접 실전",
+    "item": "https://yeoshinnote.com/index.html#roadmap"
+   },
+   {
+    "@type": "ListItem",
+    "position": 4,
+    "name": "여신 로직 경계값 테스트 케이스 설계 — 0원·최대한도·음수·반올림 경계",
+    "item": "https://yeoshinnote.com/articles/16-boundary-test-cases.html"
+   }
+  ]
+ }
+]
+</script>
+</head>
+<body>
+<a class="skip-link" href="#main">본문 바로가기</a>
+<header class="site-header">
+  <div class="topbar">
+    <div class="container topbar-inner">
+      <span><strong>여신노트</strong> · 금융 SI 여신심사 취준생·신입을 위한 실무 노트</span>
+      <a href="mailto:contact@yeoshinnote.com">contact@yeoshinnote.com</a>
+    </div>
+  </div>
+  <div class="container header-inner">
+    <a class="brand" href="../index.html" aria-label="여신노트 홈">
+      <span class="brand-mark" aria-hidden="true">여</span>
+      <span class="brand-text"><strong>여신노트</strong><small>금융 SI 여신심사 실무 노트</small></span>
+    </a>
+    <input type="checkbox" id="nav-toggle" class="nav-toggle" aria-label="메뉴 열기">
+    <label for="nav-toggle" class="nav-burger" aria-hidden="true"><span></span><span></span><span></span></label>
+    <nav class="site-nav" aria-label="주요 메뉴">
+        <a href="../index.html#calculators">시뮬레이터</a>
+        <a href="../index.html#roadmap" aria-current="page">실무 가이드</a>
+        <a href="../index.html#ebook">전자책</a>
+        <a href="../about.html">소개</a>
+        <a href="../contact.html">문의</a>
+        <a class="nav-cta" href="../calculators/dsr.html">DSR 시뮬레이터</a>
+    </nav>
+  </div>
+</header>
+<main id="main">
+  <section class="page-hero">
+    <div class="container">
+      <nav class="breadcrumb" aria-label="현재 위치"><ol><li><a href="../index.html">홈</a></li><li><a href="../index.html#roadmap">실무 가이드</a></li><li><a href="../index.html#roadmap">개발·테스트·취업/면접 실전</a></li><li aria-current="page">경계값 테스트 케이스 설계</li></ol></nav>
+      <span class="eyebrow">CATEGORY D · 개발·테스트·취업/면접 실전</span>
+      <h1>여신 로직 경계값 테스트 케이스 설계 — 0원·최대한도·음수·반올림 경계</h1>
+      <p class="lead">여신 로직의 버그는 정상값 한가운데가 아니라 경계에 숨어 있습니다. 0원·최대한도·음수·null·반올림 경계를 동치분할과 결정 테이블로 케이스화하고, 기댓값을 어떻게 기록하는지 정리합니다.</p>
+      <div class="meta-row"><span>발행 2026-12-25</span><span>·</span><span>약 13분</span><span>·</span><span>여신노트 편집팀 (K칼라)</span></div>
+    </div>
+  </section>
+
+  <div class="container">
+    <article class="article-body">
+      <nav class="toc" aria-label="목차">
+        <strong>목차</strong>
+        <ol>
+          <li><a href="#sec1">버그는 정상값 한가운데가 아니라 경계에 숨는다</a></li>
+          <li><a href="#sec2">케이스를 뽑는 세 가지 기법</a></li>
+          <li><a href="#sec3">여신 로직의 여섯 가지 경계 유형</a></li>
+          <li><a href="#sec4">테스트 케이스 표 — 입력·기대·근거를 한 줄에</a></li>
+          <li><a href="#sec5">기댓값을 어떻게 확보하는가</a></li>
+          <li><a href="#sec6">불변식과 속성 기반 테스트</a></li>
+          <li><a href="#sec7">경계값 테스트 케이스 예시 12건</a></li>
+          <li><a href="#sec8">현업에서 자주 틀리는 것 — 체크리스트</a></li>
+          <li><a href="#sec9">케이스 도출 워크시트 예시 — LTV 한도</a></li>
+          <li><a href="#faq">FAQ</a></li>
+        </ol>
+      </nav>
+
+      <p>여신 로직은 “연소득 5,000만 원, 금리 4.5%, 30년”처럼 평범한 입력에서 잘 돌아갑니다. 문제는 그 옆입니다. 연소득이 0원이면? 허용 상환액이 정확히 0원이면? 기존 상환이 기준을 1원 넘으면? 금액이 음수거나 null이면? 소수점이 정확히 반올림 경계에 걸리면? <strong>경계값 테스트</strong>는 이런 지점을 미리 찾아 기댓값과 함께 표에 적어 두는 일입니다.</p>
+      <p>이 글은 가상 은행 <strong>가온은행</strong>의 DSR·LTV·상환 스케줄 로직을 예로 들어, <strong>동치분할·경계값 분석·결정 테이블</strong>로 케이스를 도출하고, <strong>기댓값을 확보</strong>하고, <strong>불변식</strong>으로 검증하는 방법을 정리합니다. 모든 수치는 예시입니다.</p>
+
+      <div class="callout callout-green">
+        <strong>이 글에서 배우는 것</strong>
+        <ul>
+          <li>동치분할·경계값 분석·결정 테이블로 케이스를 도출하는 방법</li>
+          <li>0원·상한(최대한도)·음수·null·반올림·날짜 경계 — 여신 로직의 여섯 가지 경계 유형</li>
+          <li>입력·기대값·검증 의도를 한 줄로 적는 테스트 케이스 표</li>
+          <li>계산기·레퍼런스 구현·손계산으로 기댓값을 교차 확인하는 방법</li>
+          <li>역산 일관성·단조성 같은 불변식과 속성 기반 테스트</li>
+        </ul>
+      </div>
+
+      <h2 id="sec1">1. 버그는 정상값 한가운데가 아니라 경계에 숨는다</h2>
+      <p>경계에서 자주 나는 결함의 전형은 이렇습니다.</p>
+      <ul>
+        <li><code>if (allowed &gt; 0)</code> vs <code>if (allowed &gt;= 0)</code> — 허용 상환액이 정확히 0일 때 한도가 0이어야 하는데 계산이 진행돼 <code>NaN</code>이나 음수가 나옵니다.</li>
+        <li>금액을 <code>Math.floor</code>로 자를 때 부동소수점 오차로 1원이 작아집니다(<code>209999.99999997</code>).</li>
+        <li>상한 검증이 없어 요청 금액이 1만 배 큰 값으로 들어옵니다(원/만원 단위 혼동).</li>
+        <li>날짜 경계(약정일이 휴일)에서 연체일수가 하루 어긋납니다.</li>
+      </ul>
+      <p>이들은 모두 <strong>“경계에서 조건이 한쪽으로만 참”</strong>일 때 생깁니다. 그래서 정상값 테스트만으로는 부족하고, 경계의 양쪽(경계값과 그 바로 옆 값)을 함께 테스트합니다.</p>
+
+      <h2 id="sec2">2. 케이스를 뽑는 세 가지 기법</h2>
+      <div class="table-wrap">
+        <table class="data" style="min-width:920px">
+          <thead><tr><th>기법</th><th>하는 일</th><th>예시(가상)</th><th>여신 로직에서</th></tr></thead>
+          <tbody>
+            <tr><td><strong>동치분할</strong></td><td>같은 결과가 나오는 입력을 묶어 대표값 1개씩 테스트</td><td>연소득 = 0 / 양수 / null</td><td>입력 검증·가드 점검</td></tr>
+            <tr><td><strong>경계값 분석</strong></td><td>분할의 경계와 그 ±1을 테스트</td><td>DSR 40% 기준: 39.99 / 40.00 / 40.01</td><td>비교 연산자·경계 조건</td></tr>
+            <tr><td><strong>결정 테이블</strong></td><td>조건 조합을 표로 만들어 각 행(과 누락 조합)을 테스트</td><td>지역·상품·주택수 → LTV 룰</td><td>규칙엔진·분기 누락</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>순서는 보통 <strong>결정 테이블로 조합을 나누고 → 각 조합 안에서 동치분할·경계값</strong>을 적용하는 식입니다. 그러면 “어떤 조건 조합이 테스트되지 않았는가”를 표로 확인할 수 있습니다.</p>
+
+      <h2 id="sec3">3. 여신 로직의 여섯 가지 경계 유형</h2>
+      <div class="table-wrap">
+        <table class="data" style="min-width:940px">
+          <thead><tr><th>경계 유형</th><th>왜 위험한가</th><th>테스트할 지점</th><th>기대 동작</th></tr></thead>
+          <tbody>
+            <tr><td><strong>① 0원</strong></td><td>0 나눗셈·<code>NaN</code>·음수 한도</td><td>연소득 0, 허용 상환액 0, 기존 상환 = 허용액, 원금 0</td><td>한도 0 반환, DSR null, 오류 코드</td></tr>
+            <tr><td><strong>② 상한·최대한도</strong></td><td>상한 초과 입력</td><td>요청 금액 = 상품 최대한도, 최대한도+1원, 시가 구간 경계(15억)</td><td>상한에서 절단 또는 검증 오류</td></tr>
+            <tr><td><strong>③ 음수</strong></td><td>계산 결과가 음수로 내려감</td><td>기존 상환 &gt; 허용액, 우대 과다, 조정 음수</td><td>0 또는 최저값에서 멈춤(<code>max(0, …)</code>)</td></tr>
+            <tr><td><strong>④ null·누락</strong></td><td>필수값 없이 계산 진행</td><td>소득 null, 만기 0·음수, 상환방식 미지정</td><td>검증 오류, 계산 미진행</td></tr>
+            <tr><td><strong>⑤ 반올림</strong></td><td>1원·0.01%p 어긋남</td><td>이자 .999999, 금리 .xx5, PMT 반올림 경계</td><td>정해진 규칙대로 절사·반올림</td></tr>
+            <tr><td><strong>⑥ 날짜·기간</strong></td><td>하루 어긋남</td><td>휴일 약정일, 만기 1개월, 시행일 0시, D-1/D/D+1</td><td>영업일·적용일 규칙대로</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2 id="sec4">4. 테스트 케이스 표 — 입력·기대·근거를 한 줄에</h2>
+      <p>테스트 케이스는 “이렇게 넣으면 이렇게 나온다”를 <strong>한 줄</strong>로 표현하고, 왜 그 기대값인지 근거를 적습니다. 기대값을 적을 수 없는 케이스는 아직 요구사항이 확정되지 않은 것입니다.</p>
+      <div class="table-wrap">
+        <table class="data" style="min-width:960px">
+          <thead><tr><th>TC</th><th>입력</th><th>기대값</th><th>근거·검증 의도</th></tr></thead>
+          <tbody>
+            <tr><td>DSR-01</td><td>소득 5,000 · 기존 600 · 4.5% · 30년 · 0.75%p · 40%</td><td>한도 211,274,691.23원</td><td>정상 경로, 역산 검산(≈2억 1,127만)</td></tr>
+            <tr><td>DSR-02</td><td>기존 상환 2,000만(= 소득×40%)</td><td>한도 0원</td><td>허용 상환액 0 경계</td></tr>
+            <tr><td>DSR-03</td><td>기존 상환 2,100만(&gt; 기준)</td><td>한도 0원</td><td>음수 허용액 → 0</td></tr>
+            <tr><td>DSR-04</td><td>연소득 0</td><td>한도 0 · DSR null</td><td>0 나눗셈 가드</td></tr>
+            <tr><td>DSR-05</td><td>연소득 null</td><td>검증 오류</td><td>누락 입력</td></tr>
+            <tr><td>DSR-06</td><td>만기 0년 / 12개월 미만</td><td>검증 오류 또는 최소 만기 처리</td><td>기간 경계</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2 id="sec5">5. 기댓값을 어떻게 확보하는가</h2>
+      <p>기대값을 코드의 출력으로 적으면 “테스트가 코드를 따라가는” 순환이 됩니다. 다음 세 가지로 교차 확인합니다.</p>
+      <ol class="step-list">
+        <li><strong>독립 레퍼런스</strong> — 같은 수식을 다른 언어·정밀도(예: Python <code>Decimal</code>)로 따로 구현해 비교합니다. 이 사이트의 계산기도 JavaScript <code>calc.js</code>와 Python 레퍼런스를 원 단위 오차 1원 이내로 비교해 검증했습니다.</li>
+        <li><strong>공개 도구·계산기</strong> — <a href="../calculators/dsr.html">DSR 시뮬레이터</a>, <a href="../calculators/ltv.html">LTV 시뮬레이터</a>, <a href="../calculators/repayment.html">상환 스케줄 검증기</a>로 값을 확인합니다.</li>
+        <li><strong>손계산·역산 검산</strong> — 한도 × 계수 + 기존 상환 = 소득 × 기준 같은 <strong>역산 검산</strong>으로 기대값을 확인합니다.</li>
+      </ol>
+      <div class="callout">
+        <strong>역산 검산의 힘</strong> — DSR 한도 <code>211,274,691.23원</code>에 연 상환계수 <code>0.0662644</code>를 곱하면 약 <code>14,000,000원</code>, 여기에 기존 상환 <code>6,000,000원</code>을 더하면 <code>20,000,000원</code>(= 5,000만 × 40%)이 됩니다. 계산 결과가 맞는지 “되돌려 계산”하면 공식 구현 오류를 빨리 찾습니다.
+      </div>
+
+      <h2 id="sec6">6. 불변식과 속성 기반 테스트</h2>
+      <ul>
+        <li><strong>역산 일관성</strong> — <code>maxLoanDSR()</code>로 나온 한도로 다시 DSR을 계산하면 기준(40%)과 같아야 합니다(±0.0001%p).</li>
+        <li><strong>단조성</strong> — 스트레스 가산금리를 올리면 한도는 줄거나 같아야 합니다. 0 / 0.75 / 1.20 / 1.50%p 네 지점에서 확인합니다.</li>
+        <li><strong>상환방식 순서</strong> — 같은 조건에서 한도는 원금균등 &lt; 원리금균등 &lt; 만기일시 순이어야 합니다.</li>
+        <li><strong>비음수</strong> — 모든 한도·표시 금액은 0 이상이어야 합니다.</li>
+        <li><strong>합계 보존</strong> — 상환 스케줄의 원금 합계 = 대출 원금, 총 상환액 = 원금 + 이자 합계, 잔액 0원.</li>
+        <li><strong>교환·멱등</strong> — 같은 입력을 두 번 넣으면 같은 결과(순수 함수), 같은 재산정일을 두 번 처리해도 1회만 반영.</li>
+      </ul>
+      <p>이런 속성은 특정 입력 하나가 아니라 <strong>입력 범위 전체</strong>에 대해 성립해야 합니다. 경계값 테스트로 지점을 찍고, 불변식·속성 테스트로 범위를 덮으면 빈틈이 줄어듭니다.</p>
+
+      <h2 id="sec7">7. 경계값 테스트 케이스 예시 12건</h2>
+      <div class="table-wrap">
+        <table class="data" style="min-width:960px">
+          <thead><tr><th>#</th><th>영역</th><th>입력</th><th>기대</th></tr></thead>
+          <tbody>
+            <tr><td>1</td><td>DSR</td><td>허용 연 상환액 0 (기존 = 소득×40%)</td><td>한도 0</td></tr>
+            <tr><td>2</td><td>DSR</td><td>허용 연 상환액 −1원</td><td>한도 0</td></tr>
+            <tr><td>3</td><td>DSR</td><td>연소득 0</td><td>한도 0 · DSR null</td></tr>
+            <tr><td>4</td><td>DSR</td><td>스트레스 0.00 vs 0.75%p</td><td>한도 차이 18,979,994.28원(가상)</td></tr>
+            <tr><td>5</td><td>LTV</td><td>주택가격 15억(구간 경계)</td><td>가액분기 한도 적용/미적용 경계</td></tr>
+            <tr><td>6</td><td>LTV</td><td>방공제가 LTV 한도보다 큼</td><td>한도 0(<code>max(0, …)</code>)</td></tr>
+            <tr><td>7</td><td>LTV</td><td>시가 0원·음수</td><td>검증 오류</td></tr>
+            <tr><td>8</td><td>상환</td><td>금리 0%</td><td>이자 0 · 월 상환액 = 원금 ÷ 개월</td></tr>
+            <tr><td>9</td><td>상환</td><td>원금 48,000,000 · 5.25% · 60개월</td><td>마지막 회차 911,304원 · 잔액 0</td></tr>
+            <tr><td>10</td><td>상환</td><td>이자 계산이 209,999.99999997</td><td>절사 209,999원(엡실론 보정)</td></tr>
+            <tr><td>11</td><td>금리</td><td>최종 5.205%(반올림 경계)</td><td>정책에 정한 값(5.20 또는 5.21)</td></tr>
+            <tr><td>12</td><td>날짜</td><td>약정일이 휴일 / 만기 1개월</td><td>다음 영업일 이월 · 1회차 전액 상환</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2 id="sec8">8. 현업에서 자주 틀리는 것 — 체크리스트</h2>
+      <ul>
+        <li><strong>정상값 케이스만 있다</strong> — 경계·이상 입력이 빠지면 배포 후 운영에서 터집니다.</li>
+        <li><strong>기대값을 코드 출력에서 복사한다</strong> — 독립 레퍼런스·역산으로 확인합니다.</li>
+        <li><strong>‘0원’과 ‘null’을 같은 것으로 본다</strong> — 0은 유효한 값, null은 누락입니다. 기대 동작이 다릅니다.</li>
+        <li><strong>음수 결과를 가드하지 않는다</strong> — <code>max(0, …)</code>와 오류 코드를 함께 검토합니다.</li>
+        <li><strong>반올림 경계(.xx5)를 테스트하지 않는다</strong> — 정책이 무엇이든 테스트로 고정합니다.</li>
+        <li><strong>날짜·영업일 경계가 없다</strong> — 휴일·연말·시행일 0시 케이스를 넣습니다.</li>
+        <li><strong>불변식이 없다</strong> — 역산·단조·합계 보존을 자동 테스트로 둡니다.</li>
+      </ul>
+
+      <h2 id="sec9">9. 케이스 도출 워크시트 예시 — LTV 한도</h2>
+      <p>“동치분할 → 경계값 → 결정 테이블”을 하나의 로직에 적용해 보면 이렇게 표가 나옵니다. 대상을 가상의 LTV 한도 계산(<code>maxLoanLtv</code>)으로 잡겠습니다.</p>
+      <div class="table-wrap">
+        <table class="data" style="min-width:940px">
+          <thead><tr><th>단계</th><th>나누는 기준</th><th>동치 클래스</th><th>경계값(테스트 지점)</th></tr></thead>
+          <tbody>
+            <tr><td>1</td><td>주택가격</td><td>0 / 양수 / 음수·null</td><td>0, 1원, 시가 15억(구간 경계), 15억+1원</td></tr>
+            <tr><td>2</td><td>지역·상품·주택수</td><td>결정 테이블 각 행(R1~R5)</td><td>각 행만 맞는 대표 조합 + 룰 없는 조합</td></tr>
+            <tr><td>3</td><td>방공제</td><td>0 / 0보다 큼 / LTV 한도보다 큼</td><td>방공제 = LTV 한도(결과 0), 그 +1원</td></tr>
+            <tr><td>4</td><td>가액분기 한도</td><td>적용 / 미적용</td><td>min()이 가액분기 한도로 결정되는 지점</td></tr>
+            <tr><td>5</td><td>보증한도</td><td>없음 / 있음</td><td>보증한도 = LTV 한도 경계</td></tr>
+            <tr><td>6</td><td>최종 결합</td><td>후보 중 최소</td><td>두 후보가 같은 값일 때 바인딩 룰 선택</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>이 워크시트에서 바로 TC가 나옵니다. 예를 들어 “방공제 = LTV 한도” 행은 <code>주택가격 9억 × 40% = 3억 6,000만 − 방공제 3억 6,000만 = 0원</code>을 기대값으로 하는 케이스가 되고, “15억+1원” 행은 가액분기 한도가 붙지 않는 경로를 확인하는 케이스가 됩니다.</p>
+      <div class="callout">
+        <strong>워크시트를 체크리스트로</strong> — 각 로직마다 이 표를 만들고 “테스트 있음/없음” 열을 추가하면, 어떤 경계가 빠졌는지 한눈에 보입니다. 리뷰 때는 “이 경계는 왜 테스트하지 않았나?”를 묻는 것으로 결함을 미리 잡을 수 있습니다.
+      </div>
+
+      <h2 id="faq">10. FAQ</h2>
+      <div class="faq-item"><h3>경계값 테스트 케이스는 몇 개나 만들어야 하나요?</h3><p>개수보다 <strong>경계 유형을 빠짐없이 덮는 것</strong>이 중요합니다. 결정 테이블의 각 행, 각 분할의 경계 ±1, 0·음수·null·반올림·날짜 경계를 목록으로 만들고, “이 영역의 이 경계는 테스트됐는가”를 체크리스트로 관리합니다. 무작정 늘리기보다 중요한 경계를 빠짐없이 잡는 것이 낫습니다.</p></div>
+      <div class="faq-item"><h3>부동소수점 오차는 어떻게 테스트하나요?</h3><p>경계가 되는 입력(예: 잔액 × 월이율이 <code>209999.99999997</code>이 되는 값)을 고정 케이스로 넣고, 구현이 엡실론 보정 또는 정밀 연산으로 기대값(<code>209,999</code>)을 내는지 확인합니다. 같은 로직을 Python <code>Decimal</code> 같은 정밀 연산으로 따로 계산해 차이를 비교하는 것도 좋습니다.</p></div>
+      <div class="faq-item"><h3>경계값 테스트와 속성 기반 테스트는 무엇이 다른가요?</h3><p>경계값 테스트는 특정 지점의 기대값을 확인하는 것이고, 속성 기반 테스트는 입력 범위 전체에 대해 “단조성·역산 일관성·합계 보존” 같은 성질이 성립하는지 확인합니다. 지점(경계값)과 범위(불변식)를 함께 덮으면 빈틈이 줄어듭니다.</p></div>
+
+      <div class="callout">
+        <strong>면책 및 작성 기준</strong> — 이 글의 은행명(가온은행), 수치·TC는 모두 설명을 위한 <strong>가상 예시</strong>이며 실제 금융기관의 기준과 관계없습니다. 작성 기준일: 2026년 12월 25일.
+      </div>
+
+      <nav class="pill-links" aria-label="이전·다음 글" style="margin-top:30px">
+        <a class="pill-link" href="15-interest-rate-calculation.html">← 이전 글 · 금리 산정 로직과 적용 순서</a>
+        <a class="pill-link" href="17-incident-response.html">다음 글 · 여신 전산 장애 대응과 재처리 →</a>
+      </nav>
+
+      <div class="related">
+        <h2>이어서 보면 좋은 글</h2>
+        <div class="related-grid">
+          <a class="related-card" href="13-amortization-rounding.html"><small>가이드 · 한도·금리 로직 설계</small><strong>상환 스케줄의 단수처리 — 원 미만 절사·마지막 회차 보정</strong></a>
+          <a class="related-card" href="01-dsr-dti-ltv.html"><small>가이드 · 한도·금리 로직 설계</small><strong>여신심사 규칙엔진에서 DSR·DTI·LTV를 어떻게 설계하고 검증하는가</strong></a>
+        </div>
+      </div>
+    </article>
+
+    <div style="margin: 34px 0 56px">
+      <div class="ebook-banner compact" id="ebook">
+      <div>
+        <span class="badge badge-gold">크몽 전자책 · 출시 예정</span>
+        <h2>더 깊은 설계는 『금융SI 여신 초보 취준생 이 정도는 알고 가자』에서</h2>
+        <p>가상 은행 ‘가온은행’의 개인여신심사 프로젝트를 6장·44쪽으로 따라갑니다. 이 사이트의 글과 시뮬레이터가 다루는 규칙을 <span class="ebook-book">ERD·전문(요청/응답)·테이블 정의서, 테스트 시나리오, 면접 질문</span>까지 확장한 전자책입니다. 크몽 출시를 준비 중이며, 출시되면 이 카드에 공식 링크를 연결합니다.</p>
+      </div>
+      <ul class="ebook-contents">
+        <li><strong>44쪽 · 6장</strong>여신심사 실무 입문 커리큘럼</li>
+        <li><strong>도표 6종</strong>흐름·상태 전이·ERD 한눈에</li>
+        <li><strong>대외 전문 예시</strong>CB·스크래핑·OCR 검증(가상)</li>
+        <li><strong>테스트 21건</strong>단위·통합·엣지 케이스</li>
+        <li><strong>용어사전 55선</strong>현업·면접 필수 용어</li>
+        <li><strong>면접 17선</strong>질문 유형과 답변 프레임</li>
+      </ul>
+    </div>
+    </div>
+  </div>
+</main>
+<footer class="site-footer">
+  <div class="container footer-grid">
+    <div class="footer-brand">
+      <div class="brand-line"><span class="brand-mark" aria-hidden="true">여</span> 여신노트</div>
+      <p>금융 SI 여신심사 취준생·신입을 위한 실무 노트. 여신심사 프로젝트에 처음 투입되는 신입 개발자·분석가·취준생이 신청·심사·검증·실행·테스트의 흐름을 로직과 시뮬레이터로 익히는 실무 사이트입니다.</p>
+      <p class="footer-note">모든 사례·수치는 가상 예시이며 특정 금융기관의 내부 기준이 아닙니다. 계산기 결과는 참고용 시뮬레이션입니다.</p>
+    </div>
+    <div>
+      <h3>시뮬레이터</h3>
+      <ul class="footer-links">
+        <li><a href="../calculators/dsr.html">DSR·한도 산식 시뮬레이터</a></li>
+        <li><a href="../calculators/repayment.html">상환 스케줄 검증기</a></li>
+        <li><a href="../calculators/ltv.html">LTV·방공제 규칙 시뮬레이터</a></li>
+      </ul>
+    </div>
+    <div>
+      <h3>실무 가이드</h3>
+      <ul class="footer-links">
+        <li><a href="../articles/01-dsr-dti-ltv.html">규칙엔진의 DSR·DTI·LTV</a></li>
+        <li><a href="../articles/02-credit-review-flow.html">여신심사 흐름과 상태 코드</a></li>
+        <li><a href="../articles/03-ocr-idp-verification.html">OCR·IDP 3자 대조 설계</a></li>
+        <li><a href="../index.html#roadmap">20편 로드맵</a></li>
+      </ul>
+    </div>
+    <div>
+      <h3>운영·정책</h3>
+      <ul class="footer-links">
+        <li><a href="../about.html">여신노트 소개</a></li>
+        <li><a href="../privacy.html">개인정보처리방침</a></li>
+        <li><a href="../terms.html">이용약관</a></li>
+        <li><a href="../contact.html">문의하기</a></li>
+      </ul>
+    </div>
+  </div>
+  <div class="container footer-bottom">
+    <p>© 2026 여신노트 · 운영: 여신노트 편집팀 (K칼라)</p>
+    <p>문의: <a href="mailto:contact@yeoshinnote.com">contact@yeoshinnote.com</a></p>
+  </div>
+</footer>
+</body>
+</html>
