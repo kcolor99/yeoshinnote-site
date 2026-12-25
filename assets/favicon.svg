@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="여신노트">
+  <rect width="64" height="64" rx="14" fill="#142642"/>
+  <rect x="14" y="15" width="36" height="5" rx="2.5" fill="#e8c15a"/>
+  <rect x="14" y="25.5" width="36" height="5" rx="2.5" fill="#ffffff" opacity="0.9"/>
+  <rect x="14" y="36" width="22" height="5" rx="2.5" fill="#ffffff" opacity="0.9"/>
+  <rect x="14" y="46.5" width="28" height="5" rx="2.5" fill="#e8c15a"/>
+</svg>

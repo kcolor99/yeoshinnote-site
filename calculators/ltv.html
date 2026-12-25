@@ -1,0 +1,647 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>주담대 LTV·방공제 산출 규칙 시뮬레이터 | 여신노트</title>
+<meta name="description" content="주택가격·LTV·방공제(소액임차보증금)·가액분기 한도·보증한도를 규칙 엔진의 조건 분기처럼 조합해 최대 한도와 필요 자기자본·취득세·중개보수를 산출하는 무료 시뮬레이터. 규칙 테스트 케이스를 함께 제공합니다.">
+<meta name="author" content="여신노트 편집팀">
+<meta name="robots" content="index, follow">
+<link rel="canonical" href="https://yeoshinnote.com/calculators/ltv.html">
+<meta property="og:site_name" content="여신노트">
+<meta property="og:locale" content="ko_KR">
+<meta property="og:type" content="website">
+<meta property="og:title" content="주담대 LTV·방공제 산출 규칙 시뮬레이터 | 여신노트">
+<meta property="og:description" content="주택가격·LTV·방공제(소액임차보증금)·가액분기 한도·보증한도를 규칙 엔진의 조건 분기처럼 조합해 최대 한도와 필요 자기자본·취득세·중개보수를 산출하는 무료 시뮬레이터. 규칙 테스트 케이스를 함께 제공합니다.">
+<meta property="og:url" content="https://yeoshinnote.com/calculators/ltv.html">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="주담대 LTV·방공제 산출 규칙 시뮬레이터 | 여신노트">
+<meta name="twitter:description" content="주택가격·LTV·방공제(소액임차보증금)·가액분기 한도·보증한도를 규칙 엔진의 조건 분기처럼 조합해 최대 한도와 필요 자기자본·취득세·중개보수를 산출하는 무료 시뮬레이터. 규칙 테스트 케이스를 함께 제공합니다.">
+<meta name="theme-color" content="#142642">
+<link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
+<link rel="stylesheet" href="../assets/style.css">
+<script type="application/ld+json">
+[
+ {
+  "@context": "https://schema.org",
+  "@type": "WebApplication",
+  "name": "주담대 LTV·방공제 산출 규칙 시뮬레이터",
+  "url": "https://yeoshinnote.com/calculators/ltv.html",
+  "applicationCategory": "FinanceApplication",
+  "operatingSystem": "All",
+  "inLanguage": "ko-KR",
+  "description": "주택가격·LTV·방공제(소액임차보증금)·가액분기 한도·보증한도를 규칙 엔진의 조건 분기처럼 조합해 최대 한도와 필요 자기자본·취득세·중개보수를 산출하는 무료 시뮬레이터. 규칙 테스트 케이스를 함께 제공합니다.",
+  "offers": {
+   "@type": "Offer",
+   "price": "0",
+   "priceCurrency": "KRW"
+  },
+  "publisher": {
+   "@type": "Organization",
+   "name": "여신노트 편집팀",
+   "url": "https://yeoshinnote.com/"
+  }
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+   {
+    "@type": "Question",
+    "name": "방공제(소액임차보증금)는 왜 한도에서 빼나요?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "주택임대차보호법상 소액임차인은 최우선변제권이 있어 담보권자보다 먼저 보증금을 가져갈 수 있습니다. 그래서 은행은 LTV 정의식의 분자에 ‘대출금 + 선순위채권 + 임차보증금·최우선변제 소액임차보증금’을 넣고, 가능액은 ‘담보가치 × LTV − 선순위채권 − 방공제’로 계산합니다. 소액보증금 합계는 담보가치의 50%를 넘지 못합니다."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "LTV만 통과하면 대출이 나오나요?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "아니요. 실제 한도는 LTV 한도, DSR 한도, DTI(기관 자체 기준), 가액분기 한도, 보증한도, 상품 최대한도 중 가장 작은 값으로 결정됩니다. 이 도구는 담보 측 한도(LTV·방공제·가액분기·보증한도)만 다루므로, 소득 측 한도는 DSR·한도 산식 시뮬레이터에서 함께 확인하세요."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "취득세·중개보수 참고치는 얼마나 정확한가요?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "1주택 유상취득 일반 세율과 공인중개사법 시행규칙 상한요율로 계산한 참고치입니다. 다주택 중과(8%·12%), 생애최초 감면, 85㎡ 초과 농어촌특별세(0.2%), 중개보수 부가세와 협의 요율, 지자체 조례에 따라 달라집니다. 실제 신고·계약 전에는 위택스·세무 전문가·중개사에게 확인해야 합니다."
+    }
+   }
+  ]
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+   {
+    "@type": "ListItem",
+    "position": 1,
+    "name": "홈",
+    "item": null
+   },
+   {
+    "@type": "ListItem",
+    "position": 2,
+    "name": "시뮬레이터",
+    "item": "https://yeoshinnote.com/index.html#calculators"
+   },
+   {
+    "@type": "ListItem",
+    "position": 3,
+    "name": "LTV·방공제 규칙 시뮬레이터",
+    "item": "https://yeoshinnote.com/calculators/ltv.html"
+   }
+  ]
+ }
+]
+</script>
+</head>
+<body>
+<a class="skip-link" href="#main">본문 바로가기</a>
+<header class="site-header">
+  <div class="topbar">
+    <div class="container topbar-inner">
+      <span><strong>여신노트</strong> · 금융 SI 여신심사 취준생·신입을 위한 실무 노트</span>
+      <a href="mailto:contact@yeoshinnote.com">contact@yeoshinnote.com</a>
+    </div>
+  </div>
+  <div class="container header-inner">
+    <a class="brand" href="../index.html" aria-label="여신노트 홈">
+      <span class="brand-mark" aria-hidden="true">여</span>
+      <span class="brand-text"><strong>여신노트</strong><small>금융 SI 여신심사 실무 노트</small></span>
+    </a>
+    <input type="checkbox" id="nav-toggle" class="nav-toggle" aria-label="메뉴 열기">
+    <label for="nav-toggle" class="nav-burger" aria-hidden="true"><span></span><span></span><span></span></label>
+    <nav class="site-nav" aria-label="주요 메뉴">
+        <a href="../index.html#calculators" aria-current="page">시뮬레이터</a>
+        <a href="../index.html#roadmap">실무 가이드</a>
+        <a href="../index.html#ebook">전자책</a>
+        <a href="../about.html">소개</a>
+        <a href="../contact.html">문의</a>
+        <a class="nav-cta" href="../calculators/dsr.html">DSR 시뮬레이터</a>
+    </nav>
+  </div>
+</header>
+<main id="main">
+  <section class="page-hero">
+    <div class="container">
+      <nav class="breadcrumb" aria-label="현재 위치"><ol><li><a href="../index.html">홈</a></li><li><a href="../index.html#calculators">시뮬레이터</a></li><li aria-current="page">LTV·방공제 규칙 시뮬레이터</li></ol></nav>
+      <span class="eyebrow">CALC-03 · LTV RULE ENGINE SIMULATOR</span>
+      <h1>LTV·방공제 산출 규칙 시뮬레이터 <span style="display:inline-block;font-size:15px;font-weight:700;color:#f3dfae;border:1px solid rgba(234,217,164,.45);border-radius:99px;padding:3px 11px;vertical-align:middle;margin-left:6px">규칙엔진 검증용</span></h1>
+      <p class="lead">LTV 한도에서 방공제(소액임차보증금)를 차감하고, <strong style="color:#fff">가액분기 한도·보증한도를 min()으로 묶는</strong> 규칙 엔진의 조건 분기를 직접 조합해 보는 시뮬레이터입니다. 필요 자기자본과 취득세·중개보수 참고치, 규칙 테스트 케이스도 함께 제공합니다.</p>
+      <div class="meta-row">
+        <span>실시간 계산</span><span>·</span><span>입력값 서버 전송 없음</span><span>·</span><span>규칙 분기(binding rule) 표시</span>
+      </div>
+    </div>
+  </section>
+
+  <section class="calc-page">
+    <div class="container">
+      <div class="section-subnav" aria-label="시뮬레이터 바로가기">
+<a class="pill-link" href="../calculators/dsr.html">CALC-01 · DSR·한도 산식 시뮬레이터</a>
+<a class="pill-link" href="../calculators/repayment.html">CALC-02 · 상환 스케줄 검증기</a>
+<span class="pill-link" style="background:#142642;color:#fff;border-color:#142642">CALC-03 · LTV·방공제 규칙 시뮬레이터</span>
+</div>
+      <div class="calc-layout" style="margin-top:18px">
+        <form class="panel panel-input" id="calc-form" novalidate>
+          <h2 class="panel-title">입력 파라미터</h2>
+          <p class="panel-sub">값을 바꾸면 즉시 다시 계산됩니다. 금액은 <strong>만원</strong> 단위입니다.</p>
+
+          <div class="field">
+            <label for="in-price">주택가격 <small>담보가치 · 만원</small></label>
+            <div class="input-wrap"><input id="in-price" type="number" inputmode="decimal" min="0" step="1000" value="90000"><span class="input-unit">만원</span></div>
+          </div>
+          <div class="field-row">
+            <div class="field">
+              <label for="in-ltv">LTV 비율 <small>%</small></label>
+              <select id="in-ltv">
+                <option value="40" selected>40% · 규제지역</option>
+                <option value="50">50%</option>
+                <option value="60">60%</option>
+                <option value="70">70% · 비규제</option>
+                <option value="80">80%</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="in-region">방공제 지역 기준 <small>자동 입력</small></label>
+              <select id="in-region">
+                <option value="">직접 입력</option>
+                <option value="seoul" selected>서울 5,500</option>
+                <option value="metro">과밀권역 4,800</option>
+                <option value="city">광역시 2,800</option>
+                <option value="other">그 밖 2,500</option>
+              </select>
+            </div>
+          </div>
+          <div class="field">
+            <label for="in-bang">소액임차보증금 (방공제) <small>선택 · 만원</small></label>
+            <div class="input-wrap"><input id="in-bang" type="number" inputmode="decimal" min="0" step="100" value="5500"><span class="input-unit">만원</span></div>
+            <span class="hint">지역별 최우선변제 소액임차보증금(방 1개 기준). 합계는 주택가격의 <strong>50%가 상한</strong>이며, 초과분은 잘립니다.</span>
+          </div>
+          <div class="field">
+            <label for="in-cash">보유 현금 <small>선택 · 만원</small></label>
+            <div class="input-wrap"><input id="in-cash" type="number" inputmode="decimal" min="0" step="100" value="40000"><span class="input-unit">만원</span></div>
+            <span class="hint">자기자금 + 부대비용을 충당할 수 있는지 과부족을 계산합니다.</span>
+          </div>
+          <div class="field-row">
+            <div class="field">
+              <label for="in-guarantee">보증기관 보증한도 <small>선택 · 만원</small></label>
+              <div class="input-wrap"><input id="in-guarantee" type="number" inputmode="decimal" min="0" step="1000" placeholder="미적용"><span class="input-unit">만원</span></div>
+            </div>
+            <div class="field">
+              <label for="in-cap">가액분기 한도 <small>수도권·규제지역</small></label>
+              <select id="in-cap">
+                <option value="none" selected>적용 안 함</option>
+                <option value="auto">적용 · 6억/4억/2억</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-actions">
+            <button type="submit" class="btn btn-primary" id="btn-calc">계산하기</button>
+            <button type="button" class="btn btn-ghost" id="btn-reset">초기화</button>
+          </div>
+          <div class="preset-row" aria-label="프리셋">
+            <button type="button" class="preset-btn" data-preset="default">서울 9억 · LTV 40%</button>
+            <button type="button" class="preset-btn" data-preset="gyeonggi">경기 5억 · LTV 70%</button>
+            <button type="button" class="preset-btn" data-preset="cap16">규제지역 16억 · 가액분기</button>
+            <button type="button" class="preset-btn" data-preset="guar">보증한도 5억 적용</button>
+          </div>
+        </form>
+
+        <div class="result-stack">
+          <div class="result-hero" aria-live="polite">
+            <div class="result-label">예상 최대 한도 (LTV·방공제·가액분기·보증한도 min)</div>
+            <div class="result-number" id="out-max">3억 500만 원</div>
+            <p class="result-sub" id="out-max-sub">LTV 한도 3억 6,000만 원 − 방공제 5,500만 원 = 3억 500만 원 · 최종 결정 규칙: <strong>LTV 한도 − 방공제</strong></p>
+          </div>
+
+          <div class="stat-grid">
+            <div class="stat">
+              <div class="stat-label">LTV 한도</div>
+              <div class="stat-value" id="out-ltvlimit">3억 6,000만 원</div>
+              <div class="stat-sub" id="out-ltvlimit-sub">주택가격 × LTV 40%</div>
+            </div>
+            <div class="stat" id="stat-bang">
+              <div class="stat-label">방공제 적용</div>
+              <div class="stat-value" id="out-bang">−5,500만 원</div>
+              <div class="stat-sub" id="out-bang-sub">상한(주택가격×50%) 4억 5,000만 원</div>
+            </div>
+            <div class="stat">
+              <div class="stat-label">1주택 취득세·지방교육세</div>
+              <div class="stat-value" id="out-acq">2,970만 원</div>
+              <div class="stat-sub" id="out-acq-sub">취득세율 3% · 취득세 2,700만 원 + 지방교육세 270만 원</div>
+            </div>
+          </div>
+
+          <div class="stat-grid">
+            <div class="stat">
+              <div class="stat-label">중개보수 상한 (참고)</div>
+              <div class="stat-value" id="out-broker">4,500,000원</div>
+              <div class="stat-sub" id="out-broker-sub">상한요율 0.5% · 부가세 별도 · 협의 가능</div>
+            </div>
+            <div class="stat">
+              <div class="stat-label">참고 부대비용 합계</div>
+              <div class="stat-value" id="out-cost">3,420만 원</div>
+              <div class="stat-sub">취득세·지방교육세 + 중개보수</div>
+            </div>
+            <div class="stat">
+              <div class="stat-label">총 필요 자기자본</div>
+              <div class="stat-value" id="out-own">6억 2,920만 원</div>
+              <div class="stat-sub" id="out-own-sub">자기자금 5억 9,500만 원 + 부대비용 3,420만 원</div>
+            </div>
+          </div>
+
+          <div class="stat-grid">
+            <div class="stat">
+              <div class="stat-label">보유 현금</div>
+              <div class="stat-value" id="out-cash">4억 원</div>
+              <div class="stat-sub" id="out-cash-sub">입력값</div>
+            </div>
+            <div class="stat stat-down" id="stat-gap">
+              <div class="stat-label">자금 과부족</div>
+              <div class="stat-value" id="out-gap">-2억 2,920만 원</div>
+              <div class="stat-sub" id="out-gap-sub">부족 — 보유 현금 4억 원 대비 2억 2,920만 원 부족</div>
+            </div>
+            <div class="stat">
+              <div class="stat-label">최종 결정 규칙 (binding)</div>
+              <div class="stat-value" id="out-rule" style="font-size:16px">LTV 한도 − 방공제</div>
+              <div class="stat-sub">min(LTV 한도 − 방공제, 가액분기 한도, 보증한도)</div>
+            </div>
+          </div>
+
+          <div class="disclaimer">
+        <span aria-hidden="true">ⓘ</span>
+        <span><strong>참고용 안내</strong> — 참고용 시뮬레이션이며 실제 은행 심사 결과·법정 규정은 대출 시점 기준 해당 금융기관에서 확인해야 합니다. 입력값은 브라우저에서만 계산되며 서버로 전송·저장되지 않습니다.</span>
+      </div>
+
+          <div class="pill-links">
+            <a class="pill-link" href="dsr.html">DSR·한도 산식 시뮬레이터 →</a>
+            <a class="pill-link" href="repayment.html">상환 스케줄 검증기 →</a>
+            <a class="pill-link" href="../articles/01-dsr-dti-ltv.html">관련 가이드: 규칙엔진의 DSR·DTI·LTV →</a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="content-block">
+    <div class="container">
+      <div class="prose">
+
+      <h2 id="formula">LTV 공식과 방공제의 위치</h2>
+      <div class="callout">
+        <strong>공개 규정 기준 공식</strong><br>
+        LTV(%) = (대출금 + 선순위채권 + 임차보증금·최우선변제 소액임차보증금) ÷ 담보가치 × 100<br>
+        대출 가능액 = 담보가치 × LTV − 선순위채권 − 소액임차보증금(방공제)
+      </div>
+      <p>은행은 LTV를 <strong>(대출금 + 선순위채권 + 임차보증금·최우선변제 소액임차보증금) ÷ 담보가치</strong>로 계산합니다. 즉 방공제(소액임차보증금)는 비율에 곱하는 값이 아니라 <strong>곱한 뒤 빼는 값</strong>입니다. 이 도구는 선순위채권을 입력값에서 생략하고 방공제까지만 모델링합니다.</p>
+
+      <h3>지역별 최우선변제 소액임차보증금 (방 1개 기준)</h3>
+      <div class="table-wrap">
+        <table class="data">
+          <thead><tr><th>지역</th><th class="num">공제 금액</th><th>메모</th></tr></thead>
+          <tbody>
+            <tr><td>서울특별시</td><td class="num">5,500만 원</td><td>아파트 등 공동주택은 임대 없는 방을 1개로 볼 수 있음</td></tr>
+            <tr><td>과밀억제권역(서울 제외)·세종·용인·화성·김포</td><td class="num">4,800만 원</td><td>기관·상품별 적용 방수 기준이 다를 수 있음</td></tr>
+            <tr><td>광역시(과밀억제권역·군 지역 제외)·안산·광주(경기)·파주·이천·평택</td><td class="num">2,800만 원</td><td>지역 구분은 공고 시점 기준</td></tr>
+            <tr><td>그 밖의 지역</td><td class="num">2,500만 원</td><td>소액보증금 합계는 담보가치의 50% 한도</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p style="font-size:13.5px;color:#64748b">※ 주택임대차보호법 시행령 기준 공개 금액입니다. 시행령 개정으로 달라질 수 있고, 임대차가 있는 경우에는 실제 임차보증금을 반영합니다. 이 도구는 ‘임대차 없는 방 1개 공제’만 단순화해 모델링합니다.</p>
+
+      <h3>가액분기 한도 (수도권·규제지역 주택구입 목적)</h3>
+      <div class="table-wrap">
+        <table class="data">
+          <thead><tr><th>주택가격(시가)</th><th class="num">적용 한도</th><th>비고</th></tr></thead>
+          <tbody>
+            <tr><td>15억 원 이하</td><td class="num">6억 원</td><td>LTV·방공제 한도와 비교해 작은 값 적용</td></tr>
+            <tr><td>15억 원 초과 ~ 25억 원 이하</td><td class="num">4억 원</td><td>구간 경계에서 한도가 계단식으로 변함</td></tr>
+            <tr><td>25억 원 초과</td><td class="num">2억 원</td><td>구간 판정은 담보가치가 아닌 시가 기준(공개 규정)</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p style="font-size:13.5px;color:#64748b">※ 수도권·규제지역 주택구입 목적 주담대에 적용되는 공개 규정(2025년 10월 발표, 시행일 기준)을 예시로 정리한 것입니다. 적용 범위·금액은 변경될 수 있으므로 대출 시점 기준 공식 발표를 확인하세요. 비수도권 비규제지역에는 이 가액분기 한도가 적용되지 않습니다(적용 안 함 선택).</p>
+
+      <h3>1주택 유상취득 취득세율과 지방교육세</h3>
+      <div class="table-wrap">
+        <table class="data">
+          <thead><tr><th>취득가액</th><th class="num">취득세율</th><th class="num">지방교육세</th><th>메모</th></tr></thead>
+          <tbody>
+            <tr><td>6억 원 이하</td><td class="num">1%</td><td class="num">0.1%</td><td>취득세율의 10%</td></tr>
+            <tr><td>6억 초과 ~ 9억 원 이하</td><td class="num">(가액 × 2/3억 − 3)%</td><td class="num">취득세율 × 10%</td><td>소수점 다섯째 자리에서 반올림(예: 7억 → 1.67%, 7.5억 → 2.00%)</td></tr>
+            <tr><td>9억 원 초과</td><td class="num">3%</td><td class="num">0.3%</td><td>—</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p style="font-size:13.5px;color:#64748b">※ 1세대 1주택 유상취득 기준(지방세법 제11조). 2주택 이상·법인은 중과(8%·12%), 전용 85㎡ 초과는 농어촌특별세 0.2%가 별도로 붙을 수 있습니다. 생애최초 감면 등 특례는 반영하지 않았습니다.</p>
+
+      <h3>주택 매매 중개보수 상한요율 (참고)</h3>
+      <div class="table-wrap">
+        <table class="data">
+          <thead><tr><th>거래금액</th><th class="num">상한요율</th><th class="num">한도액</th></tr></thead>
+          <tbody>
+            <tr><td>5천만 원 미만</td><td class="num">0.6%</td><td class="num">25만 원</td></tr>
+            <tr><td>5천만 원 이상 ~ 2억 원 미만</td><td class="num">0.5%</td><td class="num">80만 원</td></tr>
+            <tr><td>2억 원 이상 ~ 9억 원 미만</td><td class="num">0.4%</td><td class="num">—</td></tr>
+            <tr><td>9억 원 이상 ~ 12억 원 미만</td><td class="num">0.5%</td><td class="num">—</td></tr>
+            <tr><td>12억 원 이상 ~ 15억 원 미만</td><td class="num">0.6%</td><td class="num">—</td></tr>
+            <tr><td>15억 원 이상</td><td class="num">0.7%</td><td class="num">—</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p style="font-size:13.5px;color:#64748b">※ 공인중개사법 시행규칙 별표1 상한요율(2021.10.19. 시행). 개업공인중개사와 협의로 정하며 상한 이내라면 달라질 수 있고, 일반과세자의 경우 부가가치세가 별도입니다. 이 도구는 상한액으로 계산합니다.</p>
+
+      </div>
+    </div>
+  </section>
+
+  <section class="content-block">
+    <div class="container">
+      <div class="prose">
+
+      <h2 id="rule-engine">규칙 엔진 관점 — 조건 분기와 min() 규칙</h2>
+      <p>LTV 한도는 하나의 공식이 아니라 <strong>여러 규칙이 순서대로 적용되고 그중 가장 작은 값이 남는 구조</strong>입니다. 전산 설계에서는 각 단계를 독립된 룰로 분리하고, 어떤 룰이 최종 한도를 결정했는지(binding rule)를 함께 남기는 것이 핵심입니다.</p>
+      <ol class="step-list">
+        <li><strong>LTV 상한 조회</strong>규제지역 여부·상품·주택 수·생애최초 여부 등을 키로 룰 테이블에서 LTV 상한(%)을 조회합니다. 코드에 비율을 하드코딩하지 않습니다.</li>
+        <li><strong>LTV 한도 = 주택가격 × LTV</strong>담보가치는 신청일 기준 공신력 있는 시세·감정가 등 기관이 정한 기준을 따릅니다.</li>
+        <li><strong>방공제 = min(지역별 소액보증금 × 공제 방수, 주택가격 × 50%)</strong>입력값이 50% 상한을 넘으면 잘라야 합니다(TC-06). 이 상한 처리를 빠뜨리면 한도가 과소 산출됩니다.</li>
+        <li><strong>가액분기 한도 조회</strong>수도권·규제지역이면 시가 구간(15억·25억)으로 한도를 조회합니다. 구간 경계(15억·25억)에서 한도가 계단식으로 변하므로 경계값 테스트가 필요합니다.</li>
+        <li><strong>보증한도 조회</strong>보증상품을 쓰는 경우 보증기관이 정한 한도가 상한이 됩니다.</li>
+        <li><strong>최종 한도 = max(0, min(LTV 한도 − 방공제, 가액분기 한도, 보증한도))</strong>최종 결정 규칙과 적용 룰 버전·적용일을 함께 저장합니다.</li>
+      </ol>
+      <pre class="pre-block"><span class="kw">FUNCTION</span> <span class="fn">maxLoanLTV</span>(price, region, product, houseCount, applicant):
+    ltvPct   ← LOOKUP_LTV(region, product, houseCount, applicant)   <span class="cm"># 룰 테이블 조회</span>
+    ltvLimit ← price × ltvPct / 100
+    bang     ← MIN(LOOKUP_DEPOSIT(region) × rooms, price × 0.5)     <span class="cm"># 50% 상한</span>
+    cap      ← IF 수도권·규제지역 THEN LOOKUP_PRICE_CAP(price) ELSE ∞
+    guar     ← IF 보증상품 THEN LOOKUP_GUARANTEE_CAP(product) ELSE ∞
+    loan     ← MAX(0, MIN(ltvLimit − bang, cap, guar))
+    <span class="kw">RETURN</span> { loan, bindingRule: ARG_MIN(ltvLimit − bang, cap, guar), ruleVersion, effectiveDate }</pre>
+      <div class="callout">
+        <strong>왜 binding rule을 남기나요?</strong> — 같은 3억이라도 “LTV·방공제 때문”, “가액분기 한도 때문”, “보증한도 때문”은 설명이 전혀 다릅니다. 감사 추적·재심사·민원 응대에서 근거를 바로 제시할 수 있고, 규제가 바뀌었을 때 어느 룰을 고쳐야 하는지도 분명해집니다.
+      </div>
+      <ul>
+        <li><strong>적용일 기준 버전 관리</strong> — 규제 변경 시 새 룰 버전을 INSERT하고 <code>EFFECTIVE_FROM</code>을 둡니다. 신청 시점에 적용된 룰 버전을 신청 건에 스냅샷으로 저장합니다.</li>
+        <li><strong>구간 경계 테스트</strong> — 취득세율 누진(6억·9억), 가액분기(15억·25억), 중개보수 한도액(5천만·2억) 모두 경계값 ±1원과 정확히 경계인 값을 함께 테스트합니다.</li>
+        <li><strong>0으로 나누기·음수 방지</strong> — 주택가격 0원, 방공제가 LTV 한도보다 큰 경우(한도 0)를 예외가 아닌 정상 분기로 처리합니다.</li>
+        <li><strong>단위 혼재 주의</strong> — 만원·원·%·%p가 섞이기 쉬우므로 룰 엔진 경계에서는 항상 ‘원’ 단위 정수로 변환해 계산하는 규칙을 권장합니다.</li>
+      </ul>
+
+      </div>
+    </div>
+  </section>
+
+  <section class="content-block">
+    <div class="container">
+      <div class="prose">
+
+      <h2 id="testcases">규칙 테스트 케이스 (calc.js 기준 기댓값)</h2>
+      <p>아래 표는 <code>YeoshinCalc.simulateLTV()</code>가 반환하는 값입니다. 같은 입력에 같은 출력이 나오는지 확인하는 회귀 테스트에 쓰세요.</p>
+      <div class="table-wrap">
+        <table class="data" style="min-width:900px">
+          <thead><tr><th>TC ID</th><th>입력 요약</th><th>기대 결과</th><th>검증 포인트</th></tr></thead>
+          <tbody>
+          <tr><td><strong>TC-LTV-01</strong></td><td>서울 9억 · LTV 40% · 방공제 5,500 · 현금 4억</td><td>maxLoanMan = 3억 500만 원 · binding: LTV 한도 − 방공제 · 취득세율 3% · 자기자본 6억 2,920만 원 · 과부족 -2억 2,920만 원</td><td>기본 경로 + 취득세 3% 구간·중개보수 0.5%(한도 없음) 확인</td></tr>
+          <tr><td><strong>TC-LTV-02</strong></td><td>과밀억제권역 5억 · LTV 70% · 방공제 4,800 · 현금 2억</td><td>maxLoanMan = 3억 200만 원 · binding: LTV 한도 − 방공제 · 취득세율 1% · 자기자본 2억 550만 원 · 과부족 -550만 원</td><td>취득세 1% 구간 · 자기자본 2억 550만 → 550만 원 부족</td></tr>
+          <tr><td><strong>TC-LTV-03</strong></td><td>TC-01 + 가액분기 한도 적용(auto)</td><td>maxLoanMan = 3억 500만 원 · binding: LTV 한도 − 방공제 · 취득세율 3% · 자기자본 6억 2,920만 원 · 과부족 -2억 2,920만 원</td><td>가액분기 한도 6억 > LTV·방공제 한도 → binding은 그대로 LTV·방공제</td></tr>
+          <tr><td><strong>TC-LTV-04</strong></td><td>16억 · LTV 70% · 방공제 5,500 · 가액분기(auto)</td><td>maxLoanMan = 4억 원 · binding: 가액분기 한도 · 취득세율 3% · 자기자본 12억 6,400만 원 · 과부족 -4억 6,400만 원</td><td>15억 초과 → 가액분기 4억이 binding (LTV 한도 11억 1,500만 원)</td></tr>
+          <tr><td><strong>TC-LTV-05</strong></td><td>30억 · LTV 50% · 방공제 5,500 · 가액분기(auto) · 보증한도 4억</td><td>maxLoanMan = 2억 원 · binding: 가액분기 한도 · 취득세율 3% · 자기자본 29억 2,000만 원 · 과부족 -19억 2,000만 원</td><td>25억 초과 → 가액분기 2억이 min(). 보증한도 4억보다 작음</td></tr>
+          <tr><td><strong>TC-LTV-06</strong></td><td>4억 · LTV 80% · 방공제 30,000 (입력)</td><td>maxLoanMan = 1억 2,000만 원 · binding: LTV 한도 − 방공제 · 취득세율 1% · 자기자본 2억 8,600만 원 · 과부족 -1억 8,600만 원</td><td>방공제 50% 상한(2억)으로 잘림 → 3.2억 − 2억 = 1.2억</td></tr>
+          <tr><td><strong>TC-LTV-07</strong></td><td>7.5억 · LTV 60% · 방공제 0</td><td>maxLoanMan = 4억 5,000만 원 · binding: LTV 한도 · 취득세율 2% · 자기자본 3억 1,950만 원 · 과부족 —</td><td>6~9억 누진 취득세율 2.0% · 현금 미입력 → 과부족 null</td></tr>
+          <tr><td><strong>TC-LTV-08</strong></td><td>1억 · LTV 70% · 방공제 2,800 · 보증한도 5억</td><td>maxLoanMan = 5억 원 · binding: 보증기관 보증한도 · 취득세율 3% · 자기자본 5억 3,800만 원 · 과부족 -2억 3,800만 원</td><td>보증한도가 binding (LTV·방공제 6억 7,200만 > 5억)</td></tr>
+          <tr><td><strong>TC-LTV-09</strong></td><td>2억 · LTV 50% · 방공제 2,500</td><td>maxLoanMan = 7,500만 원 · binding: LTV 한도 − 방공제 · 취득세율 1% · 자기자본 1억 2,800만 원 · 과부족 -800만 원</td><td>소형 금액 경로 · 중개보수 한도액(80만 원) 구간 아님(0.4%) 확인</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="callout callout-warn">
+        <strong>테스트에서 자주 빠지는 것</strong> — ① 방공제 50% 상한 잘림(TC-06), ② 가액분기 한도가 LTV 한도보다 작아지는 구간(TC-04·05), ③ 보증한도가 binding이 되는 경우(TC-08), ④ 보유 현금 미입력(null)과 0원 입력의 구분, ⑤ 취득세율 누진 구간 경계(6억·9억)의 반올림 규칙.
+      </div>
+
+      </div>
+    </div>
+  </section>
+
+  <section class="content-block">
+    <div class="container">
+      <div class="prose">
+
+      <h2 id="faq">자주 묻는 질문 (FAQ)</h2>
+        <div class="faq-item">
+          <h3>방공제(소액임차보증금)는 왜 한도에서 빼나요?</h3>
+          <p>주택임대차보호법상 소액임차인은 최우선변제권이 있어 담보권자보다 먼저 보증금을 가져갈 수 있습니다. 그래서 은행은 LTV 정의식의 분자에 ‘대출금 + 선순위채권 + 임차보증금·최우선변제 소액임차보증금’을 넣고, 가능액은 ‘담보가치 × LTV − 선순위채권 − 방공제’로 계산합니다. 소액보증금 합계는 담보가치의 50%를 넘지 못합니다.</p>
+        </div>
+        <div class="faq-item">
+          <h3>LTV만 통과하면 대출이 나오나요?</h3>
+          <p>아니요. 실제 한도는 LTV 한도, DSR 한도, DTI(기관 자체 기준), 가액분기 한도, 보증한도, 상품 최대한도 중 가장 작은 값으로 결정됩니다. 이 도구는 담보 측 한도(LTV·방공제·가액분기·보증한도)만 다루므로, 소득 측 한도는 DSR·한도 산식 시뮬레이터에서 함께 확인하세요.</p>
+        </div>
+        <div class="faq-item">
+          <h3>취득세·중개보수 참고치는 얼마나 정확한가요?</h3>
+          <p>1주택 유상취득 일반 세율과 공인중개사법 시행규칙 상한요율로 계산한 참고치입니다. 다주택 중과(8%·12%), 생애최초 감면, 85㎡ 초과 농어촌특별세(0.2%), 중개보수 부가세와 협의 요율, 지자체 조례에 따라 달라집니다. 실제 신고·계약 전에는 위택스·세무 전문가·중개사에게 확인해야 합니다.</p>
+        </div>
+
+      </div>
+    </div>
+  </section>
+
+  <section class="section section-alt">
+    <div class="container">
+      <div class="ebook-banner compact" id="ebook">
+      <div>
+        <span class="badge badge-gold">크몽 전자책 · 출시 예정</span>
+        <h2>더 깊은 설계는 『금융SI 여신 초보 취준생 이 정도는 알고 가자』에서</h2>
+        <p>가상 은행 ‘가온은행’의 개인여신심사 프로젝트를 6장·44쪽으로 따라갑니다. 이 사이트의 글과 시뮬레이터가 다루는 규칙을 <span class="ebook-book">ERD·전문(요청/응답)·테이블 정의서, 테스트 시나리오, 면접 질문</span>까지 확장한 전자책입니다. 크몽 출시를 준비 중이며, 출시되면 이 카드에 공식 링크를 연결합니다.</p>
+      </div>
+      <ul class="ebook-contents">
+        <li><strong>44쪽 · 6장</strong>여신심사 실무 입문 커리큘럼</li>
+        <li><strong>도표 6종</strong>흐름·상태 전이·ERD 한눈에</li>
+        <li><strong>대외 전문 예시</strong>CB·스크래핑·OCR 검증(가상)</li>
+        <li><strong>테스트 21건</strong>단위·통합·엣지 케이스</li>
+        <li><strong>용어사전 55선</strong>현업·면접 필수 용어</li>
+        <li><strong>면접 17선</strong>질문 유형과 답변 프레임</li>
+      </ul>
+    </div>
+      <div class="related">
+        <h2>이어서 보면 좋은 글·도구</h2>
+        <div class="related-grid">
+          <a class="related-card" href="../articles/01-dsr-dti-ltv.html"><small>가이드 · 한도·금리 로직 설계</small><strong>여신심사 규칙엔진에서 DSR·DTI·LTV를 어떻게 설계하고 검증하는가</strong></a>
+          <a class="related-card" href="dsr.html"><small>시뮬레이터 · CALC-01</small><strong>DSR·한도 산식 시뮬레이터 (경계값·기댓값)</strong></a>
+          <a class="related-card" href="repayment.html"><small>시뮬레이터 · CALC-02</small><strong>원리금균등·원금균등·만기일시 상환 스케줄 검증기</strong></a>
+          <a class="related-card" href="../articles/02-credit-review-flow.html"><small>가이드 · 업무 프로세스</small><strong>개인여신심사 전체 업무 흐름과 상태 코드 설계 한 장 정리</strong></a>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script src="../assets/calc.js"></script>
+<script>
+(function () {
+  var C = window.YeoshinCalc;
+  var $ = function (id) { return document.getElementById(id); };
+  var DEP = {};
+  C.DEPOSIT_RULES.forEach(function (r) { DEP[r.key] = r.amountMan; });
+  var DEFAULTS = { price: '90000', ltv: '40', region: 'seoul', bang: '5500', cash: '40000', guarantee: '', cap: 'none' };
+  var PRESETS = {
+    default: DEFAULTS,
+    gyeonggi: { price: '50000', ltv: '70', region: 'metro', bang: '4800', cash: '20000', guarantee: '', cap: 'none' },
+    cap16: { price: '160000', ltv: '70', region: 'seoul', bang: '5500', cash: '80000', guarantee: '', cap: 'auto' },
+    guar: { price: '100000', ltv: '70', region: 'city', bang: '2800', cash: '30000', guarantee: '50000', cap: 'none' }
+  };
+
+  function setText(id, txt) { var el = $(id); if (el) el.textContent = txt; }
+  function setHtml(id, html) { var el = $(id); if (el) el.innerHTML = html; }
+  function rateTxt(x) { return String(Math.round(x * 10000) / 10000); }
+
+  function bindingOf(r) {
+    if (r.maxLoanMan <= 0) return '한도 없음';
+    var b = [];
+    if (Math.abs(r.maxLoanMan - r.afterBangMan) < 1e-6) b.push(r.bangAppliedMan > 0 ? 'LTV 한도 − 방공제' : 'LTV 한도');
+    if (r.priceCapMan !== null && Math.abs(r.maxLoanMan - r.priceCapMan) < 1e-6) b.push('가액분기 한도');
+    if (r.guaranteeMan > 0 && Math.abs(r.maxLoanMan - r.guaranteeMan) < 1e-6) b.push('보증기관 보증한도');
+    return b.length ? b.join(' + ') : '—';
+  }
+
+  function getInput() {
+    var g = $('in-guarantee').value;
+    return {
+      priceMan: $('in-price').value,
+      ltvPct: $('in-ltv').value,
+      seniorDepositMan: $('in-bang').value,
+      cashMan: $('in-cash').value,
+      guaranteeCapMan: g === '' ? 0 : g,
+      priceCapMode: $('in-cap').value
+    };
+  }
+
+  function render(r) {
+    var rule = bindingOf(r);
+    if (!(r.priceMan > 0)) {
+      setText('out-max', '0원');
+      setHtml('out-max-sub', '주택가격을 입력해 주세요.');
+      return;
+    }
+    setText('out-max', C.fmtManwon(r.maxLoanMan));
+    var sub = 'LTV 한도 ' + C.fmtManwon(r.ltvLimitMan) + (r.bangAppliedMan > 0 ? ' − 방공제 ' + C.fmtManwon(r.bangAppliedMan) : '') + ' = ' + C.fmtManwon(r.afterBangMan);
+    if (r.priceCapMan !== null) sub += ' · 가액분기 한도 ' + C.fmtManwon(r.priceCapMan);
+    if (r.guaranteeMan > 0) sub += ' · 보증한도 ' + C.fmtManwon(r.guaranteeMan);
+    sub += ' · 최종 결정 규칙: <strong>' + rule + '</strong>';
+    setHtml('out-max-sub', sub);
+
+    setText('out-ltvlimit', C.fmtManwon(r.ltvLimitMan));
+    setText('out-ltvlimit-sub', '주택가격 × LTV ' + rateTxt(r.ltvPct) + '%');
+    setText('out-bang', r.bangAppliedMan > 0 ? '−' + C.fmtManwon(r.bangAppliedMan) : '0원');
+    setText('out-bang-sub', '상한(주택가격×50%) ' + C.fmtManwon(r.bangCapMan) + (r.bangTruncated ? ' · 입력값이 상한을 넘어 잘림' : ''));
+    $('stat-bang').className = 'stat' + (r.bangTruncated ? ' stat-down' : '');
+
+    setText('out-acq', C.fmtManwon(r.acqTaxMan + r.localEduMan));
+    setText('out-acq-sub', '취득세율 ' + rateTxt(r.acqRatePct) + '% · 취득세 ' + C.fmtManwon(r.acqTaxMan) + ' + 지방교육세 ' + C.fmtManwon(r.localEduMan));
+    setText('out-broker', C.fmtWon(r.brokerMan * C.MAN));
+    setText('out-broker-sub', '상한요율 ' + rateTxt(r.brokerRatePct) + '% · 부가세 별도 · 협의 가능');
+    setText('out-cost', C.fmtManwon(r.costMan));
+    setText('out-own', C.fmtManwon(r.ownEquityMan));
+    setText('out-own-sub', '자기자금 ' + C.fmtManwon(r.downPaymentMan) + ' + 부대비용 ' + C.fmtManwon(r.costMan));
+
+    setText('out-cash', C.fmtManwon(r.cashMan));
+    setText('out-cash-sub', r.cashMan > 0 ? '입력값' : '보유 현금을 입력하지 않음');
+    var gapEl = $('stat-gap');
+    if (r.gapMan === null) {
+      setText('out-gap', '—');
+      setText('out-gap-sub', '보유 현금을 입력하면 과부족을 표시합니다');
+      gapEl.className = 'stat';
+    } else if (r.gapMan >= 0) {
+      setText('out-gap', '+' + C.fmtManwon(r.gapMan));
+      setText('out-gap-sub', '보유 현금으로 충당 가능 (여유)');
+      gapEl.className = 'stat stat-up';
+    } else {
+      setText('out-gap', C.fmtManwon(r.gapMan));
+      setText('out-gap-sub', '부족 — 보유 현금 ' + C.fmtManwon(r.cashMan) + ' 대비 ' + C.fmtManwon(-r.gapMan) + ' 부족');
+      gapEl.className = 'stat stat-down';
+    }
+    setText('out-rule', rule);
+  }
+
+  function compute() {
+    render(C.simulateLTV(getInput()));
+  }
+
+  function applyPreset(name) {
+    var p = PRESETS[name];
+    if (!p) return;
+    $('in-price').value = p.price;
+    $('in-ltv').value = p.ltv;
+    $('in-region').value = p.region;
+    $('in-bang').value = p.bang;
+    $('in-cash').value = p.cash;
+    $('in-guarantee').value = p.guarantee;
+    $('in-cap').value = p.cap;
+    compute();
+  }
+
+  $('calc-form').addEventListener('submit', function (e) { e.preventDefault(); compute(); });
+  ['in-price', 'in-ltv', 'in-bang', 'in-cash', 'in-guarantee', 'in-cap'].forEach(function (id) {
+    $(id).addEventListener('input', compute);
+    $(id).addEventListener('change', compute);
+  });
+  $('in-region').addEventListener('change', function () {
+    var k = this.value;
+    if (k && DEP[k] !== undefined) $('in-bang').value = DEP[k];
+    compute();
+  });
+  $('in-bang').addEventListener('input', function () {
+    var k = $('in-region').value;
+    if (k && DEP[k] !== undefined && String(DEP[k]) !== this.value) $('in-region').value = '';
+  });
+  $('btn-reset').addEventListener('click', function () { applyPreset('default'); });
+  Array.prototype.forEach.call(document.querySelectorAll('.preset-btn'), function (b) {
+    b.addEventListener('click', function () { applyPreset(b.getAttribute('data-preset')); });
+  });
+
+  compute();
+})();
+</script>
+<footer class="site-footer">
+  <div class="container footer-grid">
+    <div class="footer-brand">
+      <div class="brand-line"><span class="brand-mark" aria-hidden="true">여</span> 여신노트</div>
+      <p>금융 SI 여신심사 취준생·신입을 위한 실무 노트. 여신심사 프로젝트에 처음 투입되는 신입 개발자·분석가·취준생이 신청·심사·검증·실행·테스트의 흐름을 로직과 시뮬레이터로 익히는 실무 사이트입니다.</p>
+      <p class="footer-note">모든 사례·수치는 가상 예시이며 특정 금융기관의 내부 기준이 아닙니다. 계산기 결과는 참고용 시뮬레이션입니다.</p>
+    </div>
+    <div>
+      <h3>시뮬레이터</h3>
+      <ul class="footer-links">
+        <li><a href="../calculators/dsr.html">DSR·한도 산식 시뮬레이터</a></li>
+        <li><a href="../calculators/repayment.html">상환 스케줄 검증기</a></li>
+        <li><a href="../calculators/ltv.html">LTV·방공제 규칙 시뮬레이터</a></li>
+      </ul>
+    </div>
+    <div>
+      <h3>실무 가이드</h3>
+      <ul class="footer-links">
+        <li><a href="../articles/01-dsr-dti-ltv.html">규칙엔진의 DSR·DTI·LTV</a></li>
+        <li><a href="../articles/02-credit-review-flow.html">여신심사 흐름과 상태 코드</a></li>
+        <li><a href="../articles/03-ocr-idp-verification.html">OCR·IDP 3자 대조 설계</a></li>
+        <li><a href="../index.html#roadmap">20편 로드맵</a></li>
+      </ul>
+    </div>
+    <div>
+      <h3>운영·정책</h3>
+      <ul class="footer-links">
+        <li><a href="../about.html">여신노트 소개</a></li>
+        <li><a href="../privacy.html">개인정보처리방침</a></li>
+        <li><a href="../terms.html">이용약관</a></li>
+        <li><a href="../contact.html">문의하기</a></li>
+      </ul>
+    </div>
+  </div>
+  <div class="container footer-bottom">
+    <p>© 2026 여신노트 · 운영: 여신노트 편집팀 (K칼라)</p>
+    <p>문의: <a href="mailto:contact@yeoshinnote.com">contact@yeoshinnote.com</a></p>
+  </div>
+</footer>
+</body>
+</html>

@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /
+Disallow: /preview/
+Disallow: /README.md
+
+Sitemap: https://yeoshinnote.com/sitemap.xml

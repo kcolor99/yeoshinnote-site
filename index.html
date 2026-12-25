@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>여신노트 — 금융 SI 여신심사 취준생·신입을 위한 실무 노트</title>
+<meta name="description" content="금융 SI 여신심사 취준생·신입을 위한 실무 노트. 신청·심사·검증(OCR·마이데이터)·실행·테스트 흐름을 DSR·한도 시뮬레이터, 상환 스케줄 검증기, LTV·방공제 규칙 시뮬레이터와 실무 가이드 20편으로 익힙니다.">
+<meta name="author" content="여신노트 편집팀">
+<meta name="robots" content="index, follow">
+<link rel="canonical" href="https://yeoshinnote.com/">
+<meta property="og:site_name" content="여신노트">
+<meta property="og:locale" content="ko_KR">
+<meta property="og:type" content="website">
+<meta property="og:title" content="여신노트 — 금융 SI 여신심사 취준생·신입을 위한 실무 노트">
+<meta property="og:description" content="금융 SI 여신심사 취준생·신입을 위한 실무 노트. 신청·심사·검증(OCR·마이데이터)·실행·테스트 흐름을 DSR·한도 시뮬레이터, 상환 스케줄 검증기, LTV·방공제 규칙 시뮬레이터와 실무 가이드 20편으로 익힙니다.">
+<meta property="og:url" content="https://yeoshinnote.com/">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="여신노트 — 금융 SI 여신심사 취준생·신입을 위한 실무 노트">
+<meta name="twitter:description" content="금융 SI 여신심사 취준생·신입을 위한 실무 노트. 신청·심사·검증(OCR·마이데이터)·실행·테스트 흐름을 DSR·한도 시뮬레이터, 상환 스케줄 검증기, LTV·방공제 규칙 시뮬레이터와 실무 가이드 20편으로 익힙니다.">
+<meta name="theme-color" content="#142642">
+<link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+<link rel="stylesheet" href="assets/style.css">
+<script type="application/ld+json">
+[
+ {
+  "@context": "https://schema.org",
+  "@type": "WebSite",
+  "name": "여신노트",
+  "alternateName": "yeoshinnote",
+  "url": "https://yeoshinnote.com/",
+  "inLanguage": "ko-KR",
+  "description": "금융 SI 여신심사 취준생·신입을 위한 실무 노트. 신청·심사·검증(OCR·마이데이터)·실행·테스트 흐름을 DSR·한도 시뮬레이터, 상환 스케줄 검증기, LTV·방공제 규칙 시뮬레이터와 실무 가이드 20편으로 익힙니다."
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "Organization",
+  "name": "여신노트 편집팀",
+  "url": "https://yeoshinnote.com/",
+  "email": "contact@yeoshinnote.com",
+  "description": "금융 SI 여신심사 취준생·신입을 위한 실무 노트 운영"
+ }
+]
+</script>
+</head>
+<body>
+<a class="skip-link" href="#main">본문 바로가기</a>
+<header class="site-header">
+  <div class="topbar">
+    <div class="container topbar-inner">
+      <span><strong>여신노트</strong> · 금융 SI 여신심사 취준생·신입을 위한 실무 노트</span>
+      <a href="mailto:contact@yeoshinnote.com">contact@yeoshinnote.com</a>
+    </div>
+  </div>
+  <div class="container header-inner">
+    <a class="brand" href="index.html" aria-label="여신노트 홈">
+      <span class="brand-mark" aria-hidden="true">여</span>
+      <span class="brand-text"><strong>여신노트</strong><small>금융 SI 여신심사 실무 노트</small></span>
+    </a>
+    <input type="checkbox" id="nav-toggle" class="nav-toggle" aria-label="메뉴 열기">
+    <label for="nav-toggle" class="nav-burger" aria-hidden="true"><span></span><span></span><span></span></label>
+    <nav class="site-nav" aria-label="주요 메뉴">
+        <a href="index.html#calculators">시뮬레이터</a>
+        <a href="index.html#roadmap">실무 가이드</a>
+        <a href="index.html#ebook">전자책</a>
+        <a href="about.html">소개</a>
+        <a href="contact.html">문의</a>
+        <a class="nav-cta" href="calculators/dsr.html">DSR 시뮬레이터</a>
+    </nav>
+  </div>
+</header>
+<main id="main">
+  <section class="hero" aria-labelledby="hero-title">
+    <div class="container hero-inner">
+      <div class="hero-copy">
+        <span class="hero-badge"><span class="dot" aria-hidden="true"></span>금융 SI · 개인여신심사 실무 노트</span>
+        <h1 id="hero-title">신청부터 심사·검증(OCR·마이데이터)·실행·테스트까지, <em>여신심사 프로젝트의 흐름을 한눈에</em></h1>
+        <p class="hero-lead">금융 SI 여신심사 프로젝트에 처음 투입되는 <strong style="color:#fff">신입 개발자·분석가·취준생</strong>을 위한 실무 노트입니다. 업무 흐름과 상태 코드, DSR·LTV 같은 한도 규칙을 로직으로 어떻게 쪼개고 검증하는지, OCR·마이데이터 3자 대조를 어떻게 설계하는지를 무료 시뮬레이터와 함께 익힙니다.</p>
+        <div class="hero-actions">
+          <a class="btn btn-primary" href="calculators/dsr.html">DSR 산식 시뮬레이터 열기 →</a>
+          <a class="btn btn-outline" href="#roadmap">20편 로드맵 보기</a>
+        </div>
+        <ul class="hero-points">
+          <li>가상 사례·일반화된 산식만 사용</li>
+          <li>특정 금융기관 내부 기준 미포함</li>
+          <li>시뮬레이터 전부 무료 · 회원가입 없음</li>
+        </ul>
+      </div>
+      <aside class="flow-card" aria-label="개인여신심사 업무 흐름 요약">
+        <div class="flow-card-head">
+          <strong>개인여신심사 업무 흐름</strong>
+          <span>가상 예시 · 6 STEPS</span>
+        </div>
+        <ol class="flow-list">
+          <li><span class="flow-code">AP-100</span><span>신청·접수<small>채널 유입 · 동의 이력 · 중복 신청 차단</small></span></li>
+          <li><span class="flow-code">EL-200</span><span>기초검증·적격성<small>본인확인 · 연령·국적 · 규제 대상 여부</small></span></li>
+          <li><span class="flow-code">RV-300</span><span>서류 검증<small>OCR·IDP 추출 → 3자 대조(입력·OCR·마이데이터)</small></span></li>
+          <li><span class="flow-code">AS-400</span><span>신용평가·소득산정<small>CB 조회 · 내부 등급 · 인정소득</small></span></li>
+          <li><span class="flow-code">LM-500</span><span>한도·금리 산출<small>LTV·DTI·DSR·보증한도 min() 규칙</small></span></li>
+          <li><span class="flow-code">EX-600</span><span>약정·실행·사후관리<small>전표·분개 · 연체·기한이익상실 트리거</small></span></li>
+        </ol>
+        <p class="flow-foot">상태 코드·전문(요청/응답)·테이블 설계까지 <a href="articles/02-credit-review-flow.html" style="color:#ecc766">『개인여신심사 전체 업무 흐름』</a> 가이드에서 다룹니다.</p>
+      </aside>
+    </div>
+  </section>
+
+  <section class="section" aria-labelledby="audience-title">
+    <div class="container">
+      <div class="section-head">
+        <span class="eyebrow">WHO IT'S FOR</span>
+        <h2 class="section-title" id="audience-title">일반 대출 안내가 아니라, <br class="hide-sm">SI 현장의 언어로 쓴 여신 노트입니다</h2>
+        <p class="section-lead">여신심사 업무를 ‘화면’이 아니라 ‘입력값 → 규칙 → 상태 → 전문 → 테스트’의 구조로 다시 읽습니다. 현업 요구사항을 전산 설계로 옮기는 데 필요한 흐름과 용어를 정리합니다.</p>
+      </div>
+      <div class="audience-grid">
+        <article class="audience-card">
+          <span class="num" aria-hidden="true">01</span>
+          <h3>여신심사 프로젝트에 처음 투입된 신입 개발자</h3>
+          <p>낯선 현업 용어를 ‘어떤 테이블에 어떤 상태값이 남는가’로 바꿔 읽는 연습을 합니다. 신청·접수부터 실행·사후관리까지 6단계 흐름을 코드로 따라갑니다.</p>
+        </article>
+        <article class="audience-card">
+          <span class="num" aria-hidden="true">02</span>
+          <h3>금융 SI 취업을 준비하는 취준생</h3>
+          <p>면접에서 자주 나오는 DSR·LTV·DTI, OCR·IDP 3자 대조, 상태 전이 설계를 실제 시스템 관점의 언어로 설명할 수 있게 정리합니다.</p>
+        </article>
+        <article class="audience-card">
+          <span class="num" aria-hidden="true">03</span>
+          <h3>업무 분석가(BA)·QA·PM</h3>
+          <p>요구사항 정의서, 화면 상태 전이, 경계값 테스트 케이스를 같은 언어로 맞춥니다. 시뮬레이터로 기대값을 뽑아 테스트 케이스 표에 바로 옮길 수 있습니다.</p>
+        </article>
+      </div>
+      <div class="callout callout-gold" style="margin-top:22px">
+        <strong>여신노트의 원칙</strong> — 모든 사례는 가상의 은행 <strong>‘가온은행’</strong>과 가상의 신청자를 기준으로 합니다. 특정 은행·카드사의 내부 산식·테이블·화면은 다루지 않으며, 공개된 법령·감독규정과 일반화된 로직만 사용합니다. 규정 수치는 공개 자료 기준이므로 최신 내용은 관계 기관 고시와 취급 기관의 여신규정을 확인하세요.
+      </div>
+    </div>
+  </section>
+
+  <section class="section section-alt" id="calculators" aria-labelledby="calc-title">
+    <div class="container">
+      <div class="section-head">
+        <span class="eyebrow">FREE SIMULATORS</span>
+        <h2 class="section-title" id="calc-title">개발·테스트용 로직 시뮬레이터 &amp; 검증기 3종</h2>
+        <p class="section-lead">수식과 규칙을 직접 만지며 경계값·단수처리·조건 분기를 확인할 수 있는 무료 도구입니다. 세 도구 모두 같은 순수 함수(<code>assets/calc.js</code>)로 동작하며, 핵심 수식은 원 단위 오차 1원 이내로 검증했습니다.</p>
+      </div>
+      <div class="calc-grid">
+        <article class="calc-card">
+          <span class="calc-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15a8 8 0 1 1 16 0"/><path d="M12 15l4-4"/><circle cx="12" cy="15" r="1.4" fill="currentColor" stroke="none"/><path d="M4 19h16"/></svg>
+          </span>
+          <div class="calc-kicker">CALC-01 · DSR RULE SIMULATOR</div>
+          <h3>DSR·한도 산식 시뮬레이터</h3>
+          <p>연소득·기존 상환액·스트레스 가산금리 파라미터로 최대 한도를 역산합니다. 경계값 테스트, 단위 테스트 기댓값 확인, 로직 의사코드까지 함께 봅니다.</p>
+          <div class="calc-tags">
+            <span class="chip">스트레스 가산금리 파라미터</span><span class="chip">한도 역산</span><span class="chip">경계값 TC</span><span class="chip">의사코드</span>
+          </div>
+          <div class="calc-card-foot">
+            <a class="open" href="calculators/dsr.html">시뮬레이터 열기 →</a>
+            <small>상환방식 3종</small>
+          </div>
+        </article>
+        <article class="calc-card">
+          <span class="calc-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4" width="17" height="16" rx="2"/><path d="M3.5 9h17M9 4v16M15 4v16M3.5 14h17"/></svg>
+          </span>
+          <div class="calc-kicker">CALC-02 · AMORTIZATION CHECKER</div>
+          <h3>상환 스케줄 검증기</h3>
+          <p>원리금균등·원금균등·만기일시의 회차별 원금·이자 스케줄을 비교합니다. 원 미만 절사와 마지막 회차 보정 규칙을 그대로 적용하고 CSV 테스트 데이터로 내려받습니다.</p>
+          <div class="calc-tags">
+            <span class="chip">단수처리 검증</span><span class="chip">회차별 스케줄</span><span class="chip">마지막 회차 보정</span><span class="chip">CSV 테스트 데이터</span>
+          </div>
+          <div class="calc-card-foot">
+            <a class="open" href="calculators/repayment.html">검증기 열기 →</a>
+            <small>3종 비교 · CSV</small>
+          </div>
+        </article>
+        <article class="calc-card">
+          <span class="calc-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 11.5L12 4l8.5 7.5"/><path d="M5.5 10.5V20h13v-9.5"/><path d="M9.5 20v-5h5v5"/></svg>
+          </span>
+          <div class="calc-kicker">CALC-03 · LTV RULE ENGINE SIMULATOR</div>
+          <h3>LTV·방공제 규칙 시뮬레이터</h3>
+          <p>주택가격·LTV·방공제·가액분기 한도·보증한도를 규칙 엔진의 조건 분기처럼 조합해 최대 한도와 필요 자기자본, 취득세·중개보수 참고치를 산출합니다.</p>
+          <div class="calc-tags">
+            <span class="chip">규칙엔진 조건 분기</span><span class="chip">방공제 50% 상한</span><span class="chip">가액분기 한도</span><span class="chip">취득세·중개보수</span>
+          </div>
+          <div class="calc-card-foot">
+            <a class="open" href="calculators/ltv.html">시뮬레이터 열기 →</a>
+            <small>규칙 테스트 케이스</small>
+          </div>
+        </article>
+      </div>
+      <div class="disclaimer">
+        <span aria-hidden="true">ⓘ</span>
+        <span><strong>안내</strong> — 참고용 시뮬레이션이며 실제 은행 심사 결과·법정 규정은 대출 시점 기준 해당 금융기관에서 확인해야 합니다. 모든 입력값은 브라우저에서만 계산되며 서버로 전송·저장되지 않습니다.</span>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="roadmap" aria-labelledby="roadmap-title">
+    <div class="container">
+      <div class="section-head">
+        <span class="eyebrow">ROADMAP · 4 CATEGORIES × 5 POSTS</span>
+        <h2 class="section-title" id="roadmap-title">여신심사 실무 가이드 20편 로드맵</h2>
+        <p class="section-lead">업무 프로세스 → 데이터·검증 → 한도·금리 로직 → 개발·테스트·취업까지 4개 카테고리, 20편으로 구성합니다. 지금은 대표 글 3편이 발행되었고 나머지는 순차 공개합니다.</p>
+      </div>
+      <div class="roadmap-intro">
+        <span class="badge badge-live">발행 완료 3편</span>
+        <span class="badge badge-soon">발행 예정 17편</span>
+        <span class="badge badge-navy">전체 20편</span>
+      </div>
+      <div class="roadmap-grid">
+      <article class="cat-card" id="cat-a">
+        <div class="cat-head">
+          <span class="cat-letter" aria-hidden="true">A</span>
+          <div>
+            <h3>여신심사 업무 프로세스 기초</h3>
+            <p>신청·접수부터 심사·실행·사후관리까지. 업무 단위를 상태값과 전문으로 바꾸는 법.</p>
+          </div>
+        </div>
+        <ol class="post-list">
+          <li class="post-item"><span class="post-num">A-01</span><a class="post-link" href="articles/02-credit-review-flow.html">개인여신심사 전체 업무 흐름과 상태 코드 설계 한 장 정리</a><span class="badge badge-live">발행 완료</span></li>
+          <li class="post-item is-soon"><span class="post-num">A-02</span><span class="post-title">신청·접수 단계의 입력값 검증과 중복 신청 차단 설계</span><span class="badge badge-soon">발행 예정</span></li>
+          <li class="post-item is-soon"><span class="post-num">A-03</span><span class="post-title">심사 결과 코드 체계 — 승인·조건부승인·부결·보류와 사유 코드</span><span class="badge badge-soon">발행 예정</span></li>
+          <li class="post-item is-soon"><span class="post-num">A-04</span><span class="post-title">약정·실행 단계의 대외 전문(요청/응답)과 실행 대사</span><span class="badge badge-soon">발행 예정</span></li>
+          <li class="post-item is-soon"><span class="post-num">A-05</span><span class="post-title">사후관리 — 연체·기한이익상실·재심사 트리거 설계</span><span class="badge badge-soon">발행 예정</span></li>
+        </ol>
+      </article>
+      <article class="cat-card" id="cat-b">
+        <div class="cat-head">
+          <span class="cat-letter" aria-hidden="true">B</span>
+          <div>
+            <h3>데이터·검증·OCR/마이데이터</h3>
+            <p>서류와 외부 데이터를 대조해 ‘믿을 수 있는 입력’으로 바꾸는 파이프라인.</p>
+          </div>
+        </div>
+        <ol class="post-list">
+          <li class="post-item"><span class="post-num">B-01</span><a class="post-link" href="articles/03-ocr-idp-verification.html">서류 검증 OCR·IDP 파이프라인과 3자 대조(입력값·OCR·마이데이터) 설계 포인트</a><span class="badge badge-live">발행 완료</span></li>
+          <li class="post-item is-soon"><span class="post-num">B-02</span><span class="post-title">OCR 추출값 정규화와 신뢰도(Confidence) 임계값 설계</span><span class="badge badge-soon">발행 예정</span></li>
+          <li class="post-item is-soon"><span class="post-num">B-03</span><span class="post-title">마이데이터 연동 데이터 모델과 동의 이력 관리</span><span class="badge badge-soon">발행 예정</span></li>
+          <li class="post-item is-soon"><span class="post-num">B-04</span><span class="post-title">배치·실시간 대사(Reconciliation) 패턴과 불일치 알람</span><span class="badge badge-soon">발행 예정</span></li>
+          <li class="post-item is-soon"><span class="post-num">B-05</span><span class="post-title">비정형 서류(재직증명서·소득금액증명) 필드 매핑과 실패 케이스</span><span class="badge badge-soon">발행 예정</span></li>
+        </ol>
+      </article>
+      <article class="cat-card" id="cat-c">
+        <div class="cat-head">
+          <span class="cat-letter" aria-hidden="true">C</span>
+          <div>
+            <h3>한도·금리·상환 로직 설계</h3>
+            <p>DSR·DTI·LTV와 스트레스 금리, 단수처리를 규칙 엔진과 테스트 가능한 로직으로.</p>
+          </div>
+        </div>
+        <ol class="post-list">
+          <li class="post-item"><span class="post-num">C-01</span><a class="post-link" href="articles/01-dsr-dti-ltv.html">여신심사 규칙엔진에서 DSR·DTI·LTV를 어떻게 설계하고 검증하는가</a><span class="badge badge-live">발행 완료</span></li>
+          <li class="post-item is-soon"><span class="post-num">C-02</span><span class="post-title">스트레스 금리 파라미터 테이블과 규제 변경 대응</span><span class="badge badge-soon">발행 예정</span></li>
+          <li class="post-item is-soon"><span class="post-num">C-03</span><span class="post-title">상환 스케줄의 단수처리 — 원 미만 절사·마지막 회차 보정</span><span class="badge badge-soon">발행 예정</span></li>
+          <li class="post-item is-soon"><span class="post-num">C-04</span><span class="post-title">규칙엔진 분리 아키텍처 — 룰 테이블·의사결정 테이블·배포 전략</span><span class="badge badge-soon">발행 예정</span></li>
+          <li class="post-item is-soon"><span class="post-num">C-05</span><span class="post-title">금리 산정 로직 — 기준금리·가산금리·우대금리 적용 순서</span><span class="badge badge-soon">발행 예정</span></li>
+        </ol>
+      </article>
+      <article class="cat-card" id="cat-d">
+        <div class="cat-head">
+          <span class="cat-letter" aria-hidden="true">D</span>
+          <div>
+            <h3>개발·테스트·취업/면접 실전</h3>
+            <p>경계값 테스트, 장애 대응, 감사 로그, 그리고 면접에서 나오는 질문들.</p>
+          </div>
+        </div>
+        <ol class="post-list">
+          <li class="post-item is-soon"><span class="post-num">D-01</span><span class="post-title">여신 로직 경계값 테스트 케이스 설계 — 0원·최대한도·음수·반올림 경계</span><span class="badge badge-soon">발행 예정</span></li>
+          <li class="post-item is-soon"><span class="post-num">D-02</span><span class="post-title">여신 전산 장애 대응 — 트랜잭션 롤백·전문 타임아웃·재처리</span><span class="badge badge-soon">발행 예정</span></li>
+          <li class="post-item is-soon"><span class="post-num">D-03</span><span class="post-title">운영 로그와 감사 추적(Audit Trail) 설계 원칙</span><span class="badge badge-soon">발행 예정</span></li>
+          <li class="post-item is-soon"><span class="post-num">D-04</span><span class="post-title">금융 SI 취준생이 꼭 아는 여신 용어 30선</span><span class="badge badge-soon">발행 예정</span></li>
+          <li class="post-item is-soon"><span class="post-num">D-05</span><span class="post-title">금융 SI 여신심사 면접 포인트 17선 — 질문 유형과 답변 프레임</span><span class="badge badge-soon">발행 예정</span></li>
+        </ol>
+      </article>
+      </div>
+    </div>
+  </section>
+
+  <section class="section section-alt" aria-labelledby="ebook-title">
+    <div class="container">
+      <div class="ebook-banner" id="ebook">
+      <div>
+        <span class="badge badge-gold">크몽 전자책 · 출시 예정</span>
+        <h2>더 깊은 설계는 『금융SI 여신 초보 취준생 이 정도는 알고 가자』에서</h2>
+        <p>가상 은행 ‘가온은행’의 개인여신심사 프로젝트를 6장·44쪽으로 따라갑니다. 이 사이트의 글과 시뮬레이터가 다루는 규칙을 <span class="ebook-book">ERD·전문(요청/응답)·테이블 정의서, 테스트 시나리오, 면접 질문</span>까지 확장한 전자책입니다. 크몽 출시를 준비 중이며, 출시되면 이 카드에 공식 링크를 연결합니다.</p>
+      </div>
+      <ul class="ebook-contents">
+        <li><strong>44쪽 · 6장</strong>여신심사 실무 입문 커리큘럼</li>
+        <li><strong>도표 6종</strong>흐름·상태 전이·ERD 한눈에</li>
+        <li><strong>대외 전문 예시</strong>CB·스크래핑·OCR 검증(가상)</li>
+        <li><strong>테스트 21건</strong>단위·통합·엣지 케이스</li>
+        <li><strong>용어사전 55선</strong>현업·면접 필수 용어</li>
+        <li><strong>면접 17선</strong>질문 유형과 답변 프레임</li>
+      </ul>
+    </div>
+    </div>
+  </section>
+</main>
+<footer class="site-footer">
+  <div class="container footer-grid">
+    <div class="footer-brand">
+      <div class="brand-line"><span class="brand-mark" aria-hidden="true">여</span> 여신노트</div>
+      <p>금융 SI 여신심사 취준생·신입을 위한 실무 노트. 여신심사 프로젝트에 처음 투입되는 신입 개발자·분석가·취준생이 신청·심사·검증·실행·테스트의 흐름을 로직과 시뮬레이터로 익히는 실무 사이트입니다.</p>
+      <p class="footer-note">모든 사례·수치는 가상 예시이며 특정 금융기관의 내부 기준이 아닙니다. 계산기 결과는 참고용 시뮬레이션입니다.</p>
+    </div>
+    <div>
+      <h3>시뮬레이터</h3>
+      <ul class="footer-links">
+        <li><a href="calculators/dsr.html">DSR·한도 산식 시뮬레이터</a></li>
+        <li><a href="calculators/repayment.html">상환 스케줄 검증기</a></li>
+        <li><a href="calculators/ltv.html">LTV·방공제 규칙 시뮬레이터</a></li>
+      </ul>
+    </div>
+    <div>
+      <h3>실무 가이드</h3>
+      <ul class="footer-links">
+        <li><a href="articles/01-dsr-dti-ltv.html">규칙엔진의 DSR·DTI·LTV</a></li>
+        <li><a href="articles/02-credit-review-flow.html">여신심사 흐름과 상태 코드</a></li>
+        <li><a href="articles/03-ocr-idp-verification.html">OCR·IDP 3자 대조 설계</a></li>
+        <li><a href="index.html#roadmap">20편 로드맵</a></li>
+      </ul>
+    </div>
+    <div>
+      <h3>운영·정책</h3>
+      <ul class="footer-links">
+        <li><a href="about.html">여신노트 소개</a></li>
+        <li><a href="privacy.html">개인정보처리방침</a></li>
+        <li><a href="terms.html">이용약관</a></li>
+        <li><a href="contact.html">문의하기</a></li>
+      </ul>
+    </div>
+  </div>
+  <div class="container footer-bottom">
+    <p>© 2026 여신노트 · 운영: 여신노트 편집팀 (K칼라)</p>
+    <p>문의: <a href="mailto:contact@yeoshinnote.com">contact@yeoshinnote.com</a></p>
+  </div>
+</footer>
+</body>
+</html>

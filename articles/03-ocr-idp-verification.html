@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>서류 검증 OCR·IDP 파이프라인과 3자 대조(입력값·OCR·마이데이터) 설계 포인트 | 여신노트</title>
+<meta name="description" content="요즘 은행이 서류 검증에 OCR·IDP를 도입하는 이유와 6단계 파이프라인, 신청 입력값·OCR 추출값·마이데이터를 맞추는 3자 대조 구조, 판정 분기·데이터 모델·테스트 케이스를 가상 사례로 정리한 금융 SI 여신심사 실무 가이드.">
+<meta name="author" content="여신노트 편집팀">
+<meta name="robots" content="index, follow">
+<link rel="canonical" href="https://yeoshinnote.com/articles/03-ocr-idp-verification.html">
+<meta property="og:site_name" content="여신노트">
+<meta property="og:locale" content="ko_KR">
+<meta property="og:type" content="article">
+<meta property="og:title" content="서류 검증 OCR·IDP 파이프라인과 3자 대조(입력값·OCR·마이데이터) 설계 포인트 | 여신노트">
+<meta property="og:description" content="요즘 은행이 서류 검증에 OCR·IDP를 도입하는 이유와 6단계 파이프라인, 신청 입력값·OCR 추출값·마이데이터를 맞추는 3자 대조 구조, 판정 분기·데이터 모델·테스트 케이스를 가상 사례로 정리한 금융 SI 여신심사 실무 가이드.">
+<meta property="og:url" content="https://yeoshinnote.com/articles/03-ocr-idp-verification.html">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="서류 검증 OCR·IDP 파이프라인과 3자 대조(입력값·OCR·마이데이터) 설계 포인트 | 여신노트">
+<meta name="twitter:description" content="요즘 은행이 서류 검증에 OCR·IDP를 도입하는 이유와 6단계 파이프라인, 신청 입력값·OCR 추출값·마이데이터를 맞추는 3자 대조 구조, 판정 분기·데이터 모델·테스트 케이스를 가상 사례로 정리한 금융 SI 여신심사 실무 가이드.">
+<meta name="theme-color" content="#142642">
+<link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
+<link rel="stylesheet" href="../assets/style.css">
+<script type="application/ld+json">
+[
+ {
+  "@context": "https://schema.org",
+  "@type": "Article",
+  "headline": "서류 검증 OCR·IDP 파이프라인과 3자 대조(입력값·OCR·마이데이터) 설계 포인트",
+  "description": "요즘 은행이 서류 검증에 OCR·IDP를 도입하는 이유와 6단계 파이프라인, 신청 입력값·OCR 추출값·마이데이터를 맞추는 3자 대조 구조, 판정 분기·데이터 모델·테스트 케이스를 가상 사례로 정리한 금융 SI 여신심사 실무 가이드.",
+  "datePublished": "2026-12-25",
+  "dateModified": "2026-12-25",
+  "inLanguage": "ko-KR",
+  "mainEntityOfPage": "https://yeoshinnote.com/articles/03-ocr-idp-verification.html",
+  "author": {
+   "@type": "Organization",
+   "name": "여신노트 편집팀 (K칼라)",
+   "url": "https://yeoshinnote.com/"
+  },
+  "publisher": {
+   "@type": "Organization",
+   "name": "여신노트",
+   "url": "https://yeoshinnote.com/"
+  },
+  "articleSection": "데이터·검증·OCR/마이데이터"
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+   {
+    "@type": "Question",
+    "name": "OCR만 도입하면 수기 검수를 없앨 수 있나요?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "아니요. OCR·IDP의 목적은 수기 검수를 없애는 것이 아니라 ‘명확한 문서’를 자동으로 통과시켜 검수자가 예외에 집중하게 만드는 것입니다. 필드별 신뢰도 임계값과 판정 분기(자동통과·수기검수·보완요청·에스컬레이션)를 정해 두어야 사람이 어디를 봐야 하는지가 분명해집니다."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "3자 대조에서 비교 소스가 2개뿐이면 어떻게 하나요?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "마이데이터 미동의·지연처럼 세 번째 소스가 없으면 ‘2자 대조’로 폴백하되, 판정 코드에 비교 소스가 축소됐음(SOURCE_MISSING)을 남깁니다. 없는 값을 ‘일치’로 처리하지 않고, 재조회·수기 확인으로 보완합니다. 폴백 여부와 사유가 남아야 나중에 판정 근거를 설명할 수 있습니다."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "OCR 결과를 그대로 DB에 저장하면 안 되나요?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "원시 인식 결과(RAW_JSON)와 정규화된 필드(NORM_VALUE)를 분리해 저장하는 것이 좋습니다. 엔진 버전·평균 신뢰도·필드별 신뢰도를 함께 남겨야 재현과 재검증이 가능하고, 주민등록번호 같은 민감 필드는 마스킹·암호화하고 원본 파일 보관 기간과 접근 권한을 분리해야 합니다."
+    }
+   }
+  ]
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+   {
+    "@type": "ListItem",
+    "position": 1,
+    "name": "홈",
+    "item": null
+   },
+   {
+    "@type": "ListItem",
+    "position": 2,
+    "name": "실무 가이드",
+    "item": "https://yeoshinnote.com/index.html#roadmap"
+   },
+   {
+    "@type": "ListItem",
+    "position": 3,
+    "name": "데이터·검증·OCR/마이데이터",
+    "item": "https://yeoshinnote.com/index.html#roadmap"
+   },
+   {
+    "@type": "ListItem",
+    "position": 4,
+    "name": "서류 검증 OCR·IDP 파이프라인과 3자 대조(입력값·OCR·마이데이터) 설계 포인트",
+    "item": "https://yeoshinnote.com/articles/03-ocr-idp-verification.html"
+   }
+  ]
+ }
+]
+</script>
+</head>
+<body>
+<a class="skip-link" href="#main">본문 바로가기</a>
+<header class="site-header">
+  <div class="topbar">
+    <div class="container topbar-inner">
+      <span><strong>여신노트</strong> · 금융 SI 여신심사 취준생·신입을 위한 실무 노트</span>
+      <a href="mailto:contact@yeoshinnote.com">contact@yeoshinnote.com</a>
+    </div>
+  </div>
+  <div class="container header-inner">
+    <a class="brand" href="../index.html" aria-label="여신노트 홈">
+      <span class="brand-mark" aria-hidden="true">여</span>
+      <span class="brand-text"><strong>여신노트</strong><small>금융 SI 여신심사 실무 노트</small></span>
+    </a>
+    <input type="checkbox" id="nav-toggle" class="nav-toggle" aria-label="메뉴 열기">
+    <label for="nav-toggle" class="nav-burger" aria-hidden="true"><span></span><span></span><span></span></label>
+    <nav class="site-nav" aria-label="주요 메뉴">
+        <a href="../index.html#calculators">시뮬레이터</a>
+        <a href="../index.html#roadmap" aria-current="page">실무 가이드</a>
+        <a href="../index.html#ebook">전자책</a>
+        <a href="../about.html">소개</a>
+        <a href="../contact.html">문의</a>
+        <a class="nav-cta" href="../calculators/dsr.html">DSR 시뮬레이터</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <section class="page-hero">
+    <div class="container">
+      <nav class="breadcrumb" aria-label="현재 위치"><ol><li><a href="../index.html">홈</a></li><li><a href="../index.html#roadmap">실무 가이드</a></li><li><a href="../index.html#roadmap">데이터·검증·OCR/마이데이터</a></li><li aria-current="page">OCR·IDP 3자 대조 설계</li></ol></nav>
+      <span class="eyebrow">CATEGORY B · 데이터·검증·OCR/마이데이터</span>
+      <h1>서류 검증 OCR·IDP 파이프라인과 3자 대조(입력값·OCR·마이데이터) 설계 포인트</h1>
+      <p class="lead">요즘 은행이 서류 검증에 OCR·IDP를 도입하는 이유는 ‘글자 읽기’가 아니라 <strong style="color:#fff">신청 입력값·서류·외부 데이터를 서로 대조해 판단 가능한 데이터로 바꾸는 것</strong>입니다. 파이프라인 6단계와 3자 대조 구조, 판정 분기, 데이터 모델, 테스트 케이스를 가상 사례로 정리합니다.</p>
+      <div class="meta-row"><span>발행 2026-12-25</span><span>·</span><span>약 16분</span><span>·</span><span>여신노트 편집팀 (K칼라)</span></div>
+    </div>
+  </section>
+
+  <div class="container">
+    <article class="article-body">
+      <nav class="toc" aria-label="목차">
+        <strong>목차</strong>
+        <ol>
+          <li><a href="#sec1">왜 지금 OCR·IDP인가 — 읽기가 아니라 대조다</a></li>
+          <li><a href="#sec2">OCR와 IDP는 무엇이 다른가</a></li>
+          <li><a href="#sec3">파이프라인 6단계</a></li>
+          <li><a href="#sec4">3자 대조 — 무엇을 무엇과 맞추는가</a></li>
+          <li><a href="#sec5">대조 결과 코드와 판정 분기</a></li>
+          <li><a href="#sec6">데이터 모델 — OCR_VERIFY를 중심으로</a></li>
+          <li><a href="#sec7">설계에서 자주 놓치는 포인트</a></li>
+          <li><a href="#sec8">테스트 케이스 예시</a></li>
+          <li><a href="#faq">FAQ</a></li>
+        </ol>
+      </nav>
+
+      <p>비대면 대출 신청이 늘면서 고객이 올리는 서류는 재직증명서, 소득금액증명원, 주민등록등본, 건강보험 자격득실확인서, 통장사본처럼 <strong>형식이 제각각인 비정형 문서</strong>가 대부분입니다. 사진으로 찍은 문서는 기울고 흐리고, 같은 내용이라도 회사 이름 표기가 조금씩 다릅니다. 심사자는 이 서류를 눈으로 읽고 신청서에 입력된 값과 비교합니다.</p>
+      <p>OCR·IDP는 이 반복 작업을 자동화하고, <strong>“어떤 값이 어디에서 와서 어떻게 대조되었는가”를 데이터로 남깁니다.</strong> 이 글은 그 구조를 설계 관점에서 쪼개 봅니다. 문서 유형·필드명·코드·수치는 모두 설명용 가상 예시입니다.</p>
+
+      <h2 id="sec1">1. 왜 지금 OCR·IDP인가 — 읽기가 아니라 대조다</h2>
+      <ul>
+        <li><strong>속도와 일관성</strong> — 사람이 문서를 읽는 속도 대신, 명확한 문서는 자동으로 통과시키고 검수자는 예외만 봅니다.</li>
+        <li><strong>입력 오류 차단</strong> — 신청서에 입력된 회사명·소득·계좌가 서류·외부 데이터와 맞는지 기계적으로 비교합니다.</li>
+        <li><strong>감사 가능한 근거</strong> — ‘왜 통과시켰는지’를 추출값·신뢰도·대조 결과·판정 코드로 남겨 재심사와 민원 대응에 씁니다.</li>
+        <li><strong>위변조 신호</strong> — 같은 파일 해시의 재사용, 메타데이터 불일치 같은 신호를 조기에 포착합니다.</li>
+      </ul>
+      <div class="callout">
+        <strong>핵심 관점</strong> — OCR은 “문자를 읽는 기술”이고, 전산 설계의 목표는 그 다음입니다. <strong>추출값을 정규화하고, 여러 출처의 값을 대조하고, 그 결과로 ‘자동 통과 / 수기 검수 / 보완 요청 / 에스컬레이션’을 결정하는 파이프라인</strong>을 만드는 것이 일입니다.
+      </div>
+
+      <h2 id="sec2">2. OCR와 IDP는 무엇이 다른가</h2>
+      <div class="table-wrap">
+        <table class="data" style="min-width:720px">
+          <thead><tr><th>구분</th><th>OCR</th><th>IDP (Intelligent Document Processing)</th></tr></thead>
+          <tbody>
+            <tr><td><strong>하는 일</strong></td><td>이미지 속 글자·숫자를 텍스트로 인식(좌표·신뢰도 포함)</td><td>문서 유형 분류 + 필드 추출 + 정규화·검증까지 포함한 처리 흐름</td></tr>
+            <tr><td><strong>입출력</strong></td><td>문서 이미지 → 원시 텍스트(토큰·좌표·신뢰도)</td><td>문서 이미지 → 구조화된 필드(키-값) + 판정 근거</td></tr>
+            <tr><td><strong>약점</strong></td><td>표 구조·필드 의미를 모름, 저화질에 취약</td><td>문서 양식 변경·학습 데이터에 민감, 규칙 관리 필요</td></tr>
+            <tr><td><strong>전산에서의 위치</strong></td><td>인식 엔진(내부 모델 또는 외부 API)</td><td>서비스 레이어의 파이프라인(오케스트레이션 + 룰)</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>실무에서는 “OCR API를 붙였다”에서 끝나지 않습니다. OCR 결과를 문서 유형에 맞는 필드로 매핑하고, 정규화하고, 임계값을 적용하고, 다른 출처와 대조해서 판정까지 내려야 <strong>IDP</strong>입니다. 그래서 요구사항 정의서에는 ‘OCR 연동’이 아니라 <strong>문서 유형·추출 필드·대조 항목·판정 기준</strong>이 적혀 있어야 합니다.</p>
+
+      <h2 id="sec3">3. 파이프라인 6단계</h2>
+      <ol class="step-list">
+        <li><strong>수집(Intake)</strong>채널 업로드·스캔·팩스로 들어온 파일의 형식(PDF·JPG·PNG 등)·용량·암호화 여부를 검증합니다. 제출 ID와 파일 해시(SHA-256)를 저장해 위변조·재사용 탐지의 근거로 삼습니다. 암호가 걸린 PDF는 별도 처리 경로로 보냅니다.</li>
+        <li><strong>전처리(Preprocess)</strong>회전·기울기 보정, 해상도 정규화, 노이즈 제거, 문서 영역 분할, 다중 페이지 분리. 전처리 품질이 인식 신뢰도를 크게 좌우합니다.</li>
+        <li><strong>인식(Recognize)</strong>OCR 엔진이 문자·숫자를 인식하고 토큰별 좌표와 신뢰도를 남깁니다. 표 구조(재직기간, 급여 항목 등)는 별도 구조 인식이 필요할 수 있습니다.</li>
+        <li><strong>필드 추출·정규화(Extract &amp; Normalize)</strong>문서 유형을 판별하고 필드에 매핑합니다. 날짜는 <code>YYYY-MM-DD</code>, 금액은 원 단위 정수, 회사명은 법인 표기 제거·공백 정리, 계좌번호는 하이픈 제거처럼 비교 가능한 형태로 바꿉니다. 신뢰도가 필드별 임계값보다 낮으면 검수 큐로 보냅니다.</li>
+        <li><strong>교차 대조(Cross-check)</strong>신청 입력값(A)·OCR 추출값(B)·마이데이터/공공데이터(C)를 항목별로 비교해 MATCH·PARTIAL·MISMATCH 같은 대조 코드를 만듭니다.</li>
+        <li><strong>판정(Decide)</strong>대조 코드와 신뢰도를 모아 자동 통과 / 수기 검수 / 보완 요청 / 위변조 의심 에스컬레이션으로 분기하고, 판정 코드·사유·검수자·시각을 저장합니다.</li>
+      </ol>
+      <pre class="pre-block"><span class="kw">FUNCTION</span> <span class="fn">verifyDocument</span>(submit):
+    meta     ← validateFile(submit.file)                  <span class="cm"># 형식·용량·암호화, fileHash 저장</span>
+    pages    ← preprocess(submit.file)                    <span class="cm"># 회전·기울기·해상도·영역 분할</span>
+    ocr      ← recognize(pages)                           <span class="cm"># 토큰·좌표·신뢰도 (비동기 상태 관리)</span>
+    docType  ← classify(ocr)                              <span class="cm"># 문서 유형 판별</span>
+    fields   ← extractAndNormalize(ocr, docType)          <span class="cm"># 필드 매핑 → 정규화</span>
+    <span class="kw">IF</span> any(field.confidence &lt; THRESHOLD[field.name]): <span class="kw">RETURN</span> NEED_REVIEW
+    triples  ← crossCheck(fields, applicationInput, mydata)  <span class="cm"># 3자 대조</span>
+    <span class="kw">RETURN</span> decide(triples)                            <span class="cm"># 자동통과·수기검수·보완요청·에스컬레이션</span></pre>
+
+      <h2 id="sec4">4. 3자 대조 — 무엇을 무엇과 맞추는가</h2>
+      <p>3자 대조는 <strong>신청 입력값(A) · OCR 추출값(B) · 마이데이터·공공데이터(C)</strong>를 항목별로 맞추는 구조입니다. 세 값이 모두 같으면 강한 신호이고, 하나가 다르면 사유를 따져 사람이 판단합니다.</p>
+      <div class="table-wrap">
+        <table class="data" style="min-width:960px">
+          <thead><tr><th>대조 항목</th><th>A. 신청 입력값</th><th>B. OCR 추출값</th><th>C. 마이데이터·공공데이터</th><th>정규화·비교 규칙 (가상)</th><th>불일치 시 처리</th></tr></thead>
+          <tbody>
+            <tr><td><strong>성명</strong></td><td>신청서 성명</td><td>신분증·주민등록등본 성명</td><td>본인인증·마이데이터 성명</td><td>유니코드 NFC, 공백 제거, 완전 일치</td><td>MISMATCH → 수기검수</td></tr>
+            <tr><td><strong>재직·회사명</strong></td><td>입력 회사명</td><td>재직증명서 회사명</td><td>건강보험 자격득실 회사명</td><td>㈜·(주)·주식회사 표기 제거, 공백 제거, 편집거리 유사도 ≥ 0.85 → PARTIAL</td><td>PARTIAL → 검수 큐</td></tr>
+            <tr><td><strong>소득</strong></td><td>입력 연소득</td><td>소득금액증명원·원천징수영수증</td><td>건강보험 보수월액 기반 추정소득</td><td>원 단위 정규화, 허용 밴드 ±5% (가상 기준)</td><td>밴드 초과 → 소명·보완요청</td></tr>
+            <tr><td><strong>주소</strong></td><td>입력 주소</td><td>주민등록등본 주소</td><td>마이데이터 주소</td><td>도로명주소 정규화, 동·호 분리</td><td>불일치 → 보완요청</td></tr>
+            <tr><td><strong>계좌</strong></td><td>입력 계좌번호</td><td>통장사본 계좌번호</td><td>마이데이터 계좌 목록(본인 명의)</td><td>하이픈 제거, 예금주 일치 확인</td><td>불일치 → 실행 보류</td></tr>
+            <tr><td><strong>날짜</strong><br>(발급일·재직기간)</td><td>입력 재직 시작일</td><td>재직증명서 재직기간</td><td>자격득실 취득일</td><td>날짜 포맷 통일, 발급 유효기간(예: 30일) 검사</td><td>만료 → 재제출</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="callout callout-warn">
+        <strong>세 번째 소스가 없을 때</strong> — 마이데이터 미동의·지연이면 C가 비어 있습니다. 이때는 2자 대조로 폴백하되 대조 결과에 <code>SOURCE_MISSING</code>을 남기고, 없는 값을 ‘일치’로 채우지 않습니다. 마이데이터가 늦게 도착하면 재대조 이력을 남기고 판정을 갱신합니다.
+      </div>
+      <p>또 하나의 설계 포인트는 <strong>‘핵심 3축’</strong>입니다. 모든 항목을 같은 무게로 보지 않고, <strong>신청금액 · 직업(재직) · 소득</strong>을 핵심 축으로 두고 이 세 가지의 대조 결과와 신뢰도를 최우선으로 판정에 반영합니다. 주소·계좌·날짜는 보조 축으로 분류합니다.</p>
+
+      <h2 id="sec5">5. 대조 결과 코드와 판정 분기</h2>
+      <div class="table-wrap">
+        <table class="data" style="min-width:680px">
+          <thead><tr><th>대조 코드</th><th>의미</th><th>예시</th></tr></thead>
+          <tbody>
+            <tr><td><code>MATCH</code></td><td>정규화 후 완전 일치</td><td>소득금액증명원 소득 = 입력 소득(원 단위 일치)</td></tr>
+            <tr><td><code>PARTIAL</code></td><td>부분 일치·표기 차이, 사람 확인 필요</td><td>‘㈜가온테크’ vs ‘가온테크’</td></tr>
+            <tr><td><code>MISMATCH</code></td><td>값이 실질적으로 다름</td><td>소득 차이 7%(허용 밴드 초과)</td></tr>
+            <tr><td><code>EXTRACT_FAIL</code></td><td>필드를 찾지 못함</td><td>재직기간 칸이 비어 있음</td></tr>
+            <tr><td><code>LOW_CONF</code></td><td>신뢰도가 임계값 미만</td><td>저해상도 스캔(평균 0.72)</td></tr>
+            <tr><td><code>SOURCE_MISSING</code></td><td>비교 소스 없음</td><td>마이데이터 미동의 → 2자 대조</td></tr>
+            <tr><td><code>SUSPECT</code></td><td>위변조 의심 신호</td><td>같은 파일 해시가 다른 신청에 재사용</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>대조 코드를 판정으로 바꾸는 규칙은 <strong>결정 테이블(decision table)</strong>로 적어 두면 요구사항과 테스트가 1:1로 대응됩니다.</p>
+      <div class="table-wrap">
+        <table class="data" style="min-width:820px">
+          <thead><tr><th>조건</th><th>판정</th><th>상태(RV)</th><th>처리</th></tr></thead>
+          <tbody>
+            <tr><td>핵심 3축 모두 MATCH, 평균 신뢰도 ≥ 0.90</td><td>자동 통과</td><td>RV-310</td><td>다음 단계(신용·소득 평가) 진행</td></tr>
+            <tr><td>PARTIAL 1건 이하, MISMATCH 없음</td><td>수기 검수(낮은 우선순위)</td><td>RV-320</td><td>검수자 확인 후 통과 또는 보완</td></tr>
+            <tr><td>소득 밴드 초과 또는 성명·계좌 MISMATCH</td><td>보완 요청</td><td>RV-330</td><td>사유 통보, 기한 내 재제출 대기</td></tr>
+            <tr><td>문서 발급일 유효기간 만료</td><td>보완 요청</td><td>RV-330</td><td>최신 발급 문서 요청</td></tr>
+            <tr><td>파일 해시 재사용·메타데이터 불일치</td><td>위변조 의심(에스컬레이션)</td><td>RV-320</td><td>수기검수·별도 확인 절차</td></tr>
+            <tr><td>추출 실패·반복 저신뢰</td><td>검증불가</td><td>RV-390</td><td>재제출 안내 또는 수기 심사</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2 id="sec6">6. 데이터 모델 — OCR_VERIFY를 중심으로</h2>
+      <p>검증 과정을 재현·감사할 수 있게 데이터를 남기려면 ‘제출 → 인식 → 필드 → 대조 → 판정’이 각각 분리된 테이블이 필요합니다. 아래는 가상의 테이블 정의 요약입니다.</p>
+      <div class="table-wrap">
+        <table class="data" style="min-width:860px">
+          <thead><tr><th>테이블(가상)</th><th>역할</th><th>주요 컬럼</th></tr></thead>
+          <tbody>
+            <tr><td><code>DOC_SUBMIT</code></td><td>제출 문서</td><td>SUBMIT_ID, APPLICATION_ID, DOC_TYPE, FILE_HASH, FILE_ENC_YN, ATTEMPT_NO, SUBMITTED_AT</td></tr>
+            <tr><td><code>OCR_RESULT</code></td><td>인식 결과(엔진 실행 단위)</td><td>RESULT_ID, SUBMIT_ID, ENGINE_CODE, ENGINE_VERSION, AVG_CONF, RAW_JSON, STATUS, STARTED_AT, FINISHED_AT</td></tr>
+            <tr><td><code>OCR_FIELD</code></td><td>필드 추출 결과</td><td>RESULT_ID, FIELD_NAME, RAW_VALUE, NORM_VALUE, CONFIDENCE, PAGE_NO, BOX_X1, BOX_Y1, BOX_X2, BOX_Y2</td></tr>
+            <tr><td><code>VERIFY_TRIPLE</code></td><td>3자 대조 결과(항목 단위)</td><td>VERIFY_ID, APPLICATION_ID, ITEM_CODE, VALUE_A, VALUE_B, VALUE_C, COMPARE_CODE, SIMILARITY, DECIDED_AT</td></tr>
+            <tr><td><code>VERIFY_DECISION</code></td><td>판정(신청 단위)</td><td>DECISION_ID, APPLICATION_ID, RESULT_CODE, REASON_CODE, REVIEWER_ID, DECIDED_AT</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p style="font-size:13.5px;color:#64748b">※ 위 테이블·컬럼명은 설명을 위한 가상 예시입니다. 개인정보는 컬럼 단위 암호화·마스킹 정책과 보관 기간을 별도로 정의합니다.</p>
+
+      <h2 id="sec7">7. 설계에서 자주 놓치는 포인트</h2>
+      <ul>
+        <li><strong>엔진·룰 버전 저장</strong> — 같은 문서라도 OCR 엔진 버전이 바뀌면 결과가 달라질 수 있습니다. <code>ENGINE_VERSION</code>과 룰 버전을 저장하지 않으면 과거 판정을 재현할 수 없습니다.</li>
+        <li><strong>필드별 신뢰도 임계값</strong> — 금액·식별번호는 높게, 이름·주소는 상대적으로 낮게 두는 등 필드별로 다르게 정합니다. 하나의 전역 임계값만 쓰면 예외가 한쪽으로 몰립니다.</li>
+        <li><strong>정규화 함수의 단위 테스트</strong> — 전각/반각, ‘㈜·(주)·주식회사’, 하이픈 유무, 날짜 포맷, ‘1,200,000’ 같은 구분 기호. 정규화가 틀리면 대조 결과 전체가 틀어집니다.</li>
+        <li><strong>비동기 상태 관리</strong> — OCR은 대체로 비동기입니다. <code>REQUESTED → PROCESSING → DONE / FAIL</code> 상태와 타임아웃 재조회를 둡니다. 타임아웃을 곧바로 ‘불일치’로 처리하지 않습니다.</li>
+        <li><strong>재제출 이력 보존</strong> — 보완 후 재제출은 <code>ATTEMPT_NO</code>를 올려 새 제출을 만들고, 이전 문서·결과는 삭제하지 않습니다. ‘몇 번 보완했는지’가 민원·심사 근거가 됩니다.</li>
+        <li><strong>개인정보 최소화</strong> — 원본 파일 암호화·보관 기간, 민감 필드 마스킹, 검수 화면 접근 권한과 열람 로그를 분리합니다. 로그에 원문 주민등록번호를 남기지 않습니다.</li>
+        <li><strong>위변조는 ‘신호’로만</strong> — 파일 해시 재사용, 생성 앱·수정 시각 같은 메타데이터 이상은 강한 신호지만 자동으로 ‘부결’을 단정하지 않고 검수·확인 절차로 넘깁니다.</li>
+        <li><strong>문서 유형 오분류</strong> — 원천징수영수증을 소득금액증명원으로 올리는 경우처럼 유형이 다르면 추출 필드도 달라집니다. 문서 유형 판별 신뢰도가 낮으면 필드 추출 전에 보완 요청으로 보냅니다.</li>
+      </ul>
+
+      <h2 id="sec8">8. 테스트 케이스 예시</h2>
+      <div class="table-wrap">
+        <table class="data" style="min-width:860px">
+          <thead><tr><th>TC</th><th>입력·상황</th><th>기대 대조·판정</th><th>검증 포인트</th></tr></thead>
+          <tbody>
+            <tr><td>TC-OCR-01</td><td>정상 소득금액증명원·재직증명서·등본</td><td>핵심 3축 MATCH → RV-310 자동통과</td><td>정상 경로 골든 패스</td></tr>
+            <tr><td>TC-OCR-02</td><td>회사명 ‘㈜가온테크’ vs 입력 ‘가온테크’</td><td>PARTIAL → RV-320 수기검수</td><td>법인 표기 정규화·유사도</td></tr>
+            <tr><td>TC-OCR-03</td><td>저해상도 스캔(평균 신뢰도 0.72)</td><td>LOW_CONF → RV-320</td><td>필드별 임계값</td></tr>
+            <tr><td>TC-OCR-04</td><td>마이데이터 미동의</td><td>2자 대조 폴백 · SOURCE_MISSING 기록</td><td>없는 소스를 일치로 처리하지 않음</td></tr>
+            <tr><td>TC-OCR-05</td><td>소득 차이 7%(허용 밴드 ±5% 초과)</td><td>MISMATCH → RV-330 보완요청</td><td>밴드 경계(5.0% vs 5.1%)</td></tr>
+            <tr><td>TC-OCR-06</td><td>발급일 45일 경과(유효 30일)</td><td>만료 → RV-330</td><td>날짜 경계·공휴일 아님</td></tr>
+            <tr><td>TC-OCR-07</td><td>같은 파일 해시가 다른 신청에 재사용</td><td>SUSPECT → 에스컬레이션</td><td>해시 유일성·재사용 탐지</td></tr>
+            <tr><td>TC-OCR-08</td><td>OCR 엔진 타임아웃</td><td>FAIL → 재처리 배치·RV-300 유지</td><td>타임아웃을 불일치로 매핑하지 않음</td></tr>
+            <tr><td>TC-OCR-09</td><td>입력 성명 오타 vs OCR 정확</td><td>MISMATCH → RV-320</td><td>어느 값이 맞는지 단정하지 않고 검수</td></tr>
+            <tr><td>TC-OCR-10</td><td>계좌번호 하이픈 유무 차이</td><td>정규화 후 MATCH</td><td>하이픈·공백 제거</td></tr>
+            <tr><td>TC-OCR-11</td><td>원천징수영수증을 소득금액증명으로 업로드</td><td>문서 유형 불일치 → RV-330</td><td>유형 판별 신뢰도 임계값</td></tr>
+            <tr><td>TC-OCR-12</td><td>같은 필드가 여러 페이지에서 추출</td><td>최고 신뢰도·최신 페이지 선택 규칙</td><td>중복 추출 우선순위</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="pill-links">
+        <a class="pill-link" href="../calculators/dsr.html">DSR·한도 산식 시뮬레이터 →</a>
+        <a class="pill-link" href="../calculators/ltv.html">LTV·방공제 규칙 시뮬레이터 →</a>
+        <a class="pill-link" href="../calculators/repayment.html">상환 스케줄 검증기 →</a>
+      </div>
+
+      <h2 id="faq">9. FAQ</h2>
+      <div class="faq-item"><h3>OCR만 도입하면 수기 검수를 없앨 수 있나요?</h3><p>아니요. OCR·IDP의 목적은 수기 검수를 없애는 것이 아니라 ‘명확한 문서’를 자동으로 통과시켜 검수자가 예외에 집중하게 만드는 것입니다. 필드별 신뢰도 임계값과 판정 분기(자동통과·수기검수·보완요청·에스컬레이션)를 정해 두어야 사람이 어디를 봐야 하는지가 분명해집니다.</p></div>
+      <div class="faq-item"><h3>3자 대조에서 비교 소스가 2개뿐이면 어떻게 하나요?</h3><p>마이데이터 미동의·지연처럼 세 번째 소스가 없으면 ‘2자 대조’로 폴백하되, 판정 코드에 비교 소스가 축소됐음(SOURCE_MISSING)을 남깁니다. 없는 값을 ‘일치’로 처리하지 않고, 재조회·수기 확인으로 보완합니다. 폴백 여부와 사유가 남아야 나중에 판정 근거를 설명할 수 있습니다.</p></div>
+      <div class="faq-item"><h3>OCR 결과를 그대로 DB에 저장하면 안 되나요?</h3><p>원시 인식 결과(RAW_JSON)와 정규화된 필드(NORM_VALUE)를 분리해 저장하는 것이 좋습니다. 엔진 버전·평균 신뢰도·필드별 신뢰도를 함께 남겨야 재현과 재검증이 가능하고, 주민등록번호 같은 민감 필드는 마스킹·암호화하고 원본 파일 보관 기간과 접근 권한을 분리해야 합니다.</p></div>
+
+      <div class="related">
+        <h2>이어서 보면 좋은 글</h2>
+        <div class="related-grid">
+          <a class="related-card" href="02-credit-review-flow.html"><small>가이드 · 업무 프로세스</small><strong>개인여신심사 전체 업무 흐름과 상태 코드 설계 한 장 정리</strong></a>
+          <a class="related-card" href="01-dsr-dti-ltv.html"><small>가이드 · 한도·금리 로직 설계</small><strong>여신심사 규칙엔진에서 DSR·DTI·LTV를 어떻게 설계하고 검증하는가</strong></a>
+        </div>
+      </div>
+    </article>
+
+    <div style="margin: 34px 0 56px">
+      <div class="ebook-banner compact" id="ebook">
+      <div>
+        <span class="badge badge-gold">크몽 전자책 · 출시 예정</span>
+        <h2>더 깊은 설계는 『금융SI 여신 초보 취준생 이 정도는 알고 가자』에서</h2>
+        <p>가상 은행 ‘가온은행’의 개인여신심사 프로젝트를 6장·44쪽으로 따라갑니다. 이 사이트의 글과 시뮬레이터가 다루는 규칙을 <span class="ebook-book">ERD·전문(요청/응답)·테이블 정의서, 테스트 시나리오, 면접 질문</span>까지 확장한 전자책입니다. 크몽 출시를 준비 중이며, 출시되면 이 카드에 공식 링크를 연결합니다.</p>
+      </div>
+      <ul class="ebook-contents">
+        <li><strong>44쪽 · 6장</strong>여신심사 실무 입문 커리큘럼</li>
+        <li><strong>도표 6종</strong>흐름·상태 전이·ERD 한눈에</li>
+        <li><strong>대외 전문 예시</strong>CB·스크래핑·OCR 검증(가상)</li>
+        <li><strong>테스트 21건</strong>단위·통합·엣지 케이스</li>
+        <li><strong>용어사전 55선</strong>현업·면접 필수 용어</li>
+        <li><strong>면접 17선</strong>질문 유형과 답변 프레임</li>
+      </ul>
+    </div>
+    </div>
+  </div>
+</main>
+<footer class="site-footer">
+  <div class="container footer-grid">
+    <div class="footer-brand">
+      <div class="brand-line"><span class="brand-mark" aria-hidden="true">여</span> 여신노트</div>
+      <p>금융 SI 여신심사 취준생·신입을 위한 실무 노트. 여신심사 프로젝트에 처음 투입되는 신입 개발자·분석가·취준생이 신청·심사·검증·실행·테스트의 흐름을 로직과 시뮬레이터로 익히는 실무 사이트입니다.</p>
+      <p class="footer-note">모든 사례·수치는 가상 예시이며 특정 금융기관의 내부 기준이 아닙니다. 계산기 결과는 참고용 시뮬레이션입니다.</p>
+    </div>
+    <div>
+      <h3>시뮬레이터</h3>
+      <ul class="footer-links">
+        <li><a href="../calculators/dsr.html">DSR·한도 산식 시뮬레이터</a></li>
+        <li><a href="../calculators/repayment.html">상환 스케줄 검증기</a></li>
+        <li><a href="../calculators/ltv.html">LTV·방공제 규칙 시뮬레이터</a></li>
+      </ul>
+    </div>
+    <div>
+      <h3>실무 가이드</h3>
+      <ul class="footer-links">
+        <li><a href="../articles/01-dsr-dti-ltv.html">규칙엔진의 DSR·DTI·LTV</a></li>
+        <li><a href="../articles/02-credit-review-flow.html">여신심사 흐름과 상태 코드</a></li>
+        <li><a href="../articles/03-ocr-idp-verification.html">OCR·IDP 3자 대조 설계</a></li>
+        <li><a href="../index.html#roadmap">20편 로드맵</a></li>
+      </ul>
+    </div>
+    <div>
+      <h3>운영·정책</h3>
+      <ul class="footer-links">
+        <li><a href="../about.html">여신노트 소개</a></li>
+        <li><a href="../privacy.html">개인정보처리방침</a></li>
+        <li><a href="../terms.html">이용약관</a></li>
+        <li><a href="../contact.html">문의하기</a></li>
+      </ul>
+    </div>
+  </div>
+  <div class="container footer-bottom">
+    <p>© 2026 여신노트 · 운영: 여신노트 편집팀 (K칼라)</p>
+    <p>문의: <a href="mailto:contact@yeoshinnote.com">contact@yeoshinnote.com</a></p>
+  </div>
+</footer>
+</body>
+</html>
